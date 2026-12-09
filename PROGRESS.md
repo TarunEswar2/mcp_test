@@ -1,6 +1,25 @@
 # Progress
 
-**Now on:** Outcome 1b (Git with GitHub), part F (conflicts) next. Part E done: push rejected, fetch showed diverged, `git pull` merged straight away on this git version (no reconcile prompt), merge `61d8d7c` pushed; `pull.rebase false` set repo-locally. Parts B, C, D done (fetch/pull, ahead/behind, branches + fast-forward vs merge commit `740ff01`; core.editor = notepad globally). Needed the clarifier for "a branch is a label, not a copy". Part A done: author is noreply; `.gitignore` committed (`7101133`); public repo github.com/TarunEswar2/mcp_test; remote `origin` (renamed from `test`); pushed with `-u`, main tracks origin/main. Explain-back: knew origin = remote, main = branch; needed the idea that origin/main is a local bookmark updated only by push/fetch/pull (part B demonstrates it). `CLAUDE.md` has an uncommitted edit. Outcome 2 paused at step 1 (read research-scout.md, frontmatter vs instructions); resume after 1b. Outcome 1 (Git basics) is complete, including the explain-back. Bottleneck to watch: local repo vs remote (push needs commits and a remote).
+**Now on:** Outcome 2, part B (B1-B2). Part A done: knows description triggers delegation, tools = allowlist, no model = inherit; skill vs agent needed the clarifier ("recipe here" vs "job handed off"), re-check passed; CLAUDE.md is 95 lines; `/context` output not reported yet.
+
+Guide's plan for outcome 2 (relay without re-calling the guide):
+- A mental model + cost: A1 read research-scout.md; A2 CLAUDE.md vs skill vs subagent, run `/context`; A3 cost levers (model, omitClaudeMd, maxTurns, effort, memory, fresh start, cache), count CLAUDE.md lines; A4 check.
+- B every agent field, on my 3 agents: B1 name/description; B2 tools, disallowedTools, Agent(a,b) only works for a main-session agent (fix teaching-guide's description), commit; B3 model + effort table; B4 permissionMode, maxTurns (add to research-scout), isolation, background; B5 omitClaudeMd, skills, initialPrompt, color; B6 memory scopes (project vs local for concept-clarifier); B7 silent failure with a scratch agent (delete after); B8 precedence + built-ins, check.
+- C skills: C1 `.claude/skills/hello-tokens/SKILL.md`; C2 triggering fields; C3 arguments; C4 tools, fork, supporting file; C5 which-home check, commit.
+- D plugins: D1 anatomy + Browse plugins screen; D2 read Ponytail hooks on GitHub; D3 `node --version`, decide; D4 install Ponytail at local scope (never project scope on this public repo), `/context` before/after; D5 EGM; D6 disable/uninstall, check.
+- E package my agents as a plugin for Cowork (scratch folder outside repo, zip, upload).
+- F explain-back, tick boxes.
+- Unconfirmed in the desktop app: `/usage`, `/skills`, adding third-party marketplaces from the GUI (try typed `/plugin marketplace add`; fallback CLI).
+
+**Outcome 1b complete** (2026-12-09): remote and push, fetch vs pull, ahead/behind, branches and merges, diverged pull (`61d8d7c`), conflict resolved (`739c41b`), PR #1 merged (`d900ff6`), remote branch deleted. Settings: public repo github.com/TarunEswar2/mcp_test, remote `origin`, `pull.rebase false` (repo), `core.editor` notepad (global); this git merges on divergent pull by default. Explain-back passed after correction.
+
+Bottlenecks to revisit (from concept-clarifier):
+- Local vs remote, and `origin/<branch>` as a local bookmark moved only by fetch, pull and push (3 times).
+- A branch is a label on a commit, not a copy (2 times).
+- Fast-forward vs merge commit depends on whether the target branch moved, not on conflicts (got it on the 3rd explanation).
+- Habit: run `git log --oneline --graph --all` and name each label.
+
+Outcome 1 (Git basics) is complete, including the explain-back.
 
 Outcome 1 record: (Done: first commit `b9c70e5`; parent shows `?? mcp_test/` as one item; saw git used the parent repo; ran `git init -b main`; `git status` shows main, no commits, 3 untracked items; git name set; this repo uses my GitHub noreply email.)
 
@@ -41,8 +60,8 @@ Two habits run through every outcome:
 ## How I'll know
 
 - [x] `git status` inside `mcp_test` shows its own repo, not TestGameEngine
-- [ ] `git status` says "up to date with 'origin/main'" and my commits show on GitHub
-- [ ] I pulled a change made on GitHub, merged a branch, and resolved a conflict myself
+- [x] `git status` says "up to date with 'origin/main'" and my commits show on GitHub
+- [x] I pulled a change made on GitHub, merged a branch, and resolved a conflict myself
 - [ ] EGM and Ponytail show up in my installed plugins
 - [ ] I can name each agent and skill in `.claude/`, open its file, and say when Claude uses it
 - [ ] My Figma file in the IITG team has colour, type and spacing variables and at least one component
