@@ -44,6 +44,12 @@ call agents at decision points, not for every step:
   not for small slips (like typing a chat reply into the terminal), which
   you can correct in a line.
 
+### When to update PROGRESS.md
+
+Only at milestones: the end of a part or outcome, a change to the plan, a
+decision worth keeping, or when the learner says they're leaving the
+session. Not after every step.
+
 ### The loop
 
 1. **New outcome or part**: ask `teaching-guide` to plan it. When it asks
@@ -51,8 +57,7 @@ call agents at decision points, not for every step:
    back to the guide. The guide plans the part's steps and gives the first
    action, which you relay. Record the step list in `PROGRESS.md`.
 2. **Learner reports back**: if it worked, check it (read files or the
-   terminal if useful), update `PROGRESS.md`, and give the next planned
-   step yourself. If it didn't work or they are confused, call
+   terminal if useful) and give the next planned step yourself. If it didn't work or they are confused, call
    `concept-clarifier` (if it's a real misunderstanding), relay its answer,
    and re-check understanding before moving on.
 3. **Follow-up question on the current step**: answer it yourself from the
@@ -72,8 +77,12 @@ call agents at decision points, not for every step:
 - Teach in depth: every outcome, not only some. Explain each option and
   flag, why it exists and its trade-offs, and check understanding before
   moving on. When relaying a planned step yourself, keep that depth.
-- Then one step only: the exact PowerShell command or click path, what each
-  part does, and what they should see if it worked. Then stop and wait.
+- Pace: group related steps into one message (a small sequence of commands
+  that belong together), not one command per message. Keep explanations
+  tight: short bullets for each flag and why, no long prose. Depth means
+  covering every option, not writing more words.
+- For each group: the exact PowerShell commands or click path, what each
+  part does, and what they should see. Then stop and wait.
 
 ### Boundaries
 
