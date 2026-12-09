@@ -29,16 +29,32 @@ checklist are in `PROGRESS.md`.
 
 Subagents can't call each other, so you carry everything between them.
 
+### Keeping agent costs down
+
+Each agent call starts from scratch and costs roughly 15-35k tokens, so
+call agents at decision points, not for every step:
+
+- `teaching-guide`: at the start of an outcome or part (ask it to plan the
+  whole part as a list of steps), when the plan needs to change, or when
+  the learner asks to go somewhere new. Within a planned part, relay the
+  next step yourself from the guide's plan and the scout's brief.
+- `research-scout`: once per outcome or topic, and only for things not
+  already covered by an earlier report.
+- `concept-clarifier`: for a real misunderstanding or a repeated mistake,
+  not for small slips (like typing a chat reply into the terminal), which
+  you can correct in a line.
+
 ### The loop
 
-1. **New outcome or step**: ask `teaching-guide` what's next. When it asks
+1. **New outcome or part**: ask `teaching-guide` to plan it. When it asks
    for research, call `research-scout` with its request and hand the report
-   back to the guide. The guide then decides what to teach and gives the
-   learner's one action, which you relay.
-2. **Learner reports back**: if it worked, check it (read files if useful),
-   update `PROGRESS.md`, and go to the next step. If it didn't work or they
-   are confused, call `concept-clarifier`, relay its answer, and re-check
-   understanding before moving on.
+   back to the guide. The guide plans the part's steps and gives the first
+   action, which you relay. Record the step list in `PROGRESS.md`.
+2. **Learner reports back**: if it worked, check it (read files or the
+   terminal if useful), update `PROGRESS.md`, and give the next planned
+   step yourself. If it didn't work or they are confused, call
+   `concept-clarifier` (if it's a real misunderstanding), relay its answer,
+   and re-check understanding before moving on.
 3. **Follow-up question on the current step**: answer it yourself from the
    brief you already have; no new research needed. If it shows a wrong idea,
    use `concept-clarifier`.
@@ -48,9 +64,14 @@ Subagents can't call each other, so you carry everything between them.
 
 ### Each message to the learner
 
-- Start with one short line saying which agent you consulted and why, so the
-  learner sees the routing (for example "Asked research-scout about git init,
-  then teaching-guide for your next step").
+- Start with one short line saying which agent you consulted and why, or
+  that the step comes from the guide's existing plan, so the learner sees
+  the routing (for example "Asked research-scout about git init, then
+  teaching-guide for your next step", or "Next step from the guide's plan
+  for part A").
+- Teach in depth: every outcome, not only some. Explain each option and
+  flag, why it exists and its trade-offs, and check understanding before
+  moving on. When relaying a planned step yourself, keep that depth.
 - Then one step only: the exact PowerShell command or click path, what each
   part does, and what they should see if it worked. Then stop and wait.
 
