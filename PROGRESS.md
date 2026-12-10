@@ -1,6 +1,12 @@
 # Progress
 
-**Now on:** Outcome 2, part B step B3 (model + effort table). B1-B2 done: teaching-guide description fixed and `Agent(...)` removed from its tools (pushed `563f6a8`; earlier commit `96f7622` has a placeholder message, left as is). Learned: git pager (`q`, `--no-pager`); `/context` read (conversation history was 64% of context; agent descriptions ~370 tokens; CLAUDE.md 1.7k every turn). Part A done: knows description triggers delegation, tools = allowlist, no model = inherit; skill vs agent needed the clarifier ("recipe here" vs "job handed off"), re-check passed; CLAUDE.md is 95 lines; `/context` output not reported yet.
+**Now on:** Outcome 2, part D step D1 (plugin anatomy + Browse plugins screen).
+
+Part C done (2026-12-10): made `hello-tokens`, tried `disable-model-invocation` and `$ARGUMENTS`, then turned it into `colorexplorer` (written for me on request) with a supporting file `style-rules.md`. Three homes check needed the clarifier ("style" treated as a fourth home; "done here or handed off?"); re-check passed. Skill commit still to be done.
+
+Part B done (2026-12-10): all agent fields covered. Settings: all three agents on sonnet (effort: scout and clarifier medium, guide high), scout `maxTurns: 15`, colours blue/green/red, clarifier `memory: local` (folder gitignored). Commit `79f1241` not pushed yet. Saw silent failure: Notepad's Markdown view saved `---` as `\---`; new agents needed a new session to load. Check needed the clarifier on precedence (closest wins) and which field does what (`tools` = access, `model` = cost); re-check passed. Experimental xo agents and `games/` removed.
+
+Earlier, B1-B2 done: teaching-guide description fixed and `Agent(...)` removed from its tools (pushed `563f6a8`; earlier commit `96f7622` has a placeholder message, left as is). Learned: git pager (`q`, `--no-pager`); `/context` read (conversation history was 64% of context; agent descriptions ~370 tokens; CLAUDE.md 1.7k every turn). Part A done: knows description triggers delegation, tools = allowlist, no model = inherit; skill vs agent needed the clarifier ("recipe here" vs "job handed off"), re-check passed; CLAUDE.md is 95 lines; `/context` output not reported yet.
 
 Guide's plan for outcome 2 (relay without re-calling the guide):
 - A mental model + cost: A1 read research-scout.md; A2 CLAUDE.md vs skill vs subagent, run `/context`; A3 cost levers (model, omitClaudeMd, maxTurns, effort, memory, fresh start, cache), count CLAUDE.md lines; A4 check.
