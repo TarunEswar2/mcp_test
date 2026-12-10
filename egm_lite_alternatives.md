@@ -1,18 +1,26 @@
-# Todo page: how to build it
+# Card picker: how to build the sphere and the d20
 
-> **BLUF:** Build one `index.html` with a little plain JavaScript, saved in the
-> browser's own storage, plus an Export button for backups. It is the smallest
-> thing that works by double-clicking; the trade-off is that clearing browser
-> data erases your tasks unless you exported them.
+> **BLUF:** Fake the sphere with a tilted ring, where cards at the back are
+> smaller and dimmer, and make the d20 a flat drawing that spins. It looks
+> three-dimensional, stays plain CSS and JavaScript, and keeps every card easy
+> to tap. The trade-off is that it is not true 3D.
 
 ---
 
 ## Alternatives Considered
 
+### The card spread
+
 | Option | What it is | Good | Bad |
 | --- | --- | --- | --- |
-| **A. One file (recommended)** | `index.html` with CSS and JavaScript inside, saving to `localStorage`, calendar drawn by hand | Double-click to open, nothing to install, works offline | One longer file; data lives in one browser only |
-| B. Three files | Same, split into `.html`, `.css`, `.js` | Easier to read; colours sit in their own file for the later design-token work | Three files to keep together |
-| C. Calendar library | A ready-made calendar such as FullCalendar | Drag and drop, many views | Adds a dependency, much bigger than the need, busier look |
-| D. Save to a real file | Browser writes tasks to a file on disk | Survives clearing browser data | Not supported in every browser, asks for permission |
-| E. Electron desktop app | The same page wrapped in its own app window | Own icon and window; can save to a real file | Needs Node.js and a large download, more setup, can't go on GitHub Pages |
+| **A. Tilted ring (recommended)** | Cards on an oval; size and fade suggest depth | Readable, easy to tap, simple to tune with sliders | Not a full sphere |
+| B. True CSS sphere | Cards placed in 3D across a ball and rotated | Closest to your description | Back cards are hidden or mirrored and hard to tap; much more maths; crowded on a phone |
+| C. 3D library (three.js) | A real 3D scene | Best looking sphere | Adds a dependency; cards stop being ordinary HTML, so your design system components don't carry over simply |
+
+### The d20
+
+| Option | What it is | Good | Bad |
+| --- | --- | --- | --- |
+| **A. Flat drawing that spins (recommended)** | One SVG of a d20, spun and bounced with CSS | Small, quick, uses your colours | Doesn't tumble in 3D |
+| B. CSS 3D die | 20 triangles positioned in 3D | Really tumbles, no library | Fiddly geometry, a project of its own |
+| C. 3D library (three.js) | A modelled die | Realistic roll | Same dependency cost as above |

@@ -14,4 +14,7 @@
   --font-line-body: 24px;
   --font-size-title: 24px;
   --font-line-title: 32px;
+  --motion-duration: 500ms;
+  --motion-stagger: 60ms;
+  --motion-easing: cubic-bezier(.2,.8,.2,1);
 }

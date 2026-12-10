@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game picker</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;700&display=swap">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../components.css">
+<style>
+body {
+  margin: 0;
+  min-height: 100vh;
+  padding: var(--space-8);
+  box-sizing: border-box;
+  background: var(--color-background);
+  color: var(--color-text);
+  font: var(--font-size-body) / var(--font-line-body) var(--font-family);
+}
+[hidden] { display: none !important; }
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8) var(--space-24);
+  padding: var(--space-8) var(--space-16);
+  background: var(--color-surface);
+  border-radius: var(--radius-8);
+}
+.controls label { display: flex; align-items: center; gap: var(--space-8); }
+.controls output { min-width: 7ch; }
+.controls select { font: inherit; }
+.stage {
+  position: relative;
+  height: clamp(480px, calc(100svh - 32px), 640px);
+  max-width: 900px;
+  margin: var(--space-16) auto 0;
+}
+.stage .game-card {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 260px;
+  overflow: hidden;
+  cursor: pointer;
+  transition-property: transform, opacity;
+  transition-duration: var(--motion-duration);
+  transition-timing-function: var(--motion-easing);
+  transition-delay: calc(var(--i) * var(--motion-stagger));
+}
+.d20 {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 120px;
+  margin: -60px 0 0 -60px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--motion-duration);
+  fill: var(--color-surface);
+  stroke: var(--color-primary);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.d20 text { fill: var(--color-text); stroke: none; font-weight: 700; }
+.stage[data-state="ring"] .d20 { opacity: 1; animation: roll 2s ease-in-out infinite; }
+@keyframes roll {
+  50% { transform: rotate(180deg) scale(1.15); }
+  100% { transform: rotate(360deg); }
+}
+.details {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: calc(60% - var(--space-16));
+  box-sizing: border-box;
+  padding: var(--space-24);
+  background: var(--color-surface);
+  border-radius: var(--radius-8);
+}
+.details dl { display: grid; grid-template-columns: auto 1fr; gap: var(--space-8) var(--space-16); margin: var(--space-16) 0 0; }
+.details dt { color: var(--color-primary); }
+.details dd { margin: 0; }
+.game {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-16);
+  height: 100%;
+}
+.game .cover {
+  width: min(100%, 480px);
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-8);
+}
+@media (max-width: 699px) {
+  .stage .game-card { height: 256px; } /* room for a two-line title and button */
+  .details { top: 272px; transform: none; width: 100%; }
+}
+/* Overrides the transition itself, so the sliders can't undo it. */
+@media (prefers-reduced-motion: reduce) {
+  .stage .game-card, .stage .d20 { transition-duration: 1ms; transition-delay: 0s; }
+  .stage[data-state="ring"] .d20 { animation: none; }
+}
+</style>
+</head>
+<body>
+  <form class="controls" onsubmit="return false">
+    <label>Duration <input type="range" id="duration" min="100" max="1500" step="50" value="500"><output></output></label>
+    <label>Stagger <input type="range" id="stagger" min="0" max="200" step="10" value="60"><output></output></label>
+    <label>Cards <input type="range" id="count" min="3" max="12" value="6"><output></output></label>
+    <label>Easing
+      <select id="easing">
+        <option value="cubic-bezier(.2,.8,.2,1)">Smooth</option>
+        <option value="linear">Linear</option>
+        <option value="ease-in-out">Ease in-out</option>
+        <option value="cubic-bezier(.34,1.56,.64,1)">Bouncy</option>
+      </select>
+    </label>
+  </form>
+
+  <main class="stage">
+    <svg class="d20" viewBox="0 0 100 100" aria-hidden="true">
+      <polygon points="50,3 91,26 91,74 50,97 9,74 9,26"/>
+      <path fill="none" d="M50 22 76 66H24ZM50 3V22M91 26 50 22 9 26M91 26 76 66 91 74M9 26 24 66 9 74M24 66 50 97 76 66"/>
+      <text x="50" y="57" text-anchor="middle" font-size="17">20</text>
+    </svg>
+    <section class="details" aria-live="polite" hidden></section>
+    <section class="game" hidden>
+      <div class="cover"></div>
+      <h2></h2>
+      <button type="button">Close</button>
+    </section>
+  </main>
+
+<script>
+// [title, genre, age, designer, players, subject] - all made up
+const GAMES = [
+  ["Moss Maze", "Puzzle", "7+", "A. Rao", "1-2", "Biology"],
+  ["Sky Raiders", "Action", "10+", "K. Das", "2-4", "Physics"],
+  ["Salt Road", "Strategy", "12+", "M. Iyer", "3-5", "History"],
+  ["Prism", "Puzzle", "8+", "J. Bora", "1", "Optics"],
+  ["Rapid Fire", "Action", "9+", "S. Nair", "2-6", "Chemistry"],
+  ["City Grid", "Strategy", "14+", "R. Sen", "2-4", "Civics"],
+  ["Tile Tide", "Puzzle", "6+", "P. Gogoi", "1-4", "Maths"],
+  ["Comet Run", "Action", "8+", "V. Menon", "1-2", "Astronomy"],
+  ["Granary", "Strategy", "11+", "N. Paul", "2-5", "Economics"],
+  ["Word Knot", "Puzzle", "9+", "D. Roy", "2-8", "Language"],
+  ["Reef Dash", "Action", "7+", "T. Ali", "1-4", "Ecology"],
+  ["Border Post", "Strategy", "13+", "L. Devi", "2", "Geography"],
+];
+
+// tap: where a card tap (or Close) goes. back: where Esc or an outside tap goes.
+const STATES = {
+  start:   { tap: "ring",    back: null },
+  ring:    { tap: "details", back: "start" },
+  details: { tap: "grid",    back: "ring" },
+  grid:    { tap: "game",    back: "start" },
+  game:    { tap: "start",   back: "start" },
+};
+for (const [name, to] of Object.entries(STATES))
+  for (const target of [to.tap, to.back])
+    console.assert(target === null || target in STATES, `${name} leads to unknown state ${target}`);
+
+const $ = (s) => document.querySelector(s);
+const stage = $(".stage"), details = $(".details"), game = $(".game");
+const phone = matchMedia("(max-width: 699px)");
+let state = "start", selected = 0, cards = [], timer, linedUp = false;
+
+function build(count) {
+  cards.forEach((c) => c.remove());
+  cards = GAMES.slice(0, count).map(([title, genre], i) => {
+    const card = document.createElement("article");
+    card.className = `game-card ${genre.toLowerCase()}`;
+    card.innerHTML = `<div class="cover"></div><span class="chip">${genre}</span><h2>${title}</h2>
+      <button type="button" aria-label="View details: ${title}">View details</button>`;
+    card.querySelector(".cover").style.background =
+      `linear-gradient(${i * 55}deg, var(--color-primary), var(--color-accent))`;
+    stage.append(card);
+    return card;
+  });
+  if (selected >= count) selected = 0;
+}
+
+function place(card, x, y, { scale = 1, opacity = 1, z = 1, active = true } = {}) {
+  card.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
+  card.style.opacity = opacity;
+  card.style.zIndex = z;
+  card.inert = !active;
+}
+
+function render() {
+  stage.dataset.state = state;
+  stage.style.height = "";
+  details.hidden = state !== "details";
+  game.hidden = state !== "game";
+
+  const W = stage.clientWidth, H = stage.clientHeight, n = cards.length;
+  const cw = cards[0].offsetWidth, ch = cards[0].offsetHeight;
+  const cx = (W - cw) / 2, cy = (H - ch) / 2;
+  const cols = Math.max(1, Math.floor((W + 8) / (cw + 8)));
+
+  cards.forEach((card, i) => {
+    const k = (i - selected + n) % n; // 0 = the chosen card
+    card.style.setProperty("--i", k);
+    const isChosen = k === 0;
+
+    if (state === "start") {
+      place(card, cx + k * 2, cy - k * 2, { scale: isChosen ? 1 : 0.95, z: n - k, active: isChosen });
+    } else if (state === "ring") {
+      const angle = Math.PI / 2 + (2 * Math.PI * k) / n; // chosen card at the bottom, nearest
+      const depth = (Math.sin(angle) + 1) / 2;
+      place(card, cx + cx * Math.cos(angle), cy + cy * Math.sin(angle),
+        { scale: 0.7 + 0.3 * depth, opacity: 0.6 + 0.4 * depth, z: 1 + Math.round(depth * 100) });
+    } else if (state === "details") {
+      const x = phone.matches ? cx : W - cw - 16;
+      const y = phone.matches ? 0 : cy;
+      place(card, isChosen ? x : cx, isChosen ? y : cy,
+        { opacity: isChosen ? 1 : 0, z: isChosen ? 2 : 1, active: isChosen });
+    } else if (state === "grid" && !linedUp) {
+      place(card, cx, cy, { opacity: isChosen ? 1 : 0, z: isChosen ? 2 : 1, active: isChosen });
+    } else if (state === "grid") {
+      const row = Math.floor(i / cols);
+      const inRow = Math.min(cols, n - row * cols);
+      const left = (W - (inRow * (cw + 8) - 8)) / 2;
+      place(card, left + (i % cols) * (cw + 8), row * (ch + 8));
+    } else {
+      place(card, cx, cy, { opacity: 0, active: false });
+    }
+  });
+
+  if (state === "grid" && linedUp) stage.style.height = `${Math.ceil(n / cols) * (ch + 8)}px`;
+  // On a phone the details sit under the card and can be taller than the stage.
+  if (state === "details" && phone.matches)
+    stage.style.height = `${Math.max(H, details.offsetTop + details.offsetHeight)}px`;
+}
+
+function fill() {
+  const [title, genre, age, designer, players, subject] = GAMES[selected];
+  details.innerHTML = `<h2>${title}</h2><dl>
+    <dt>Genre</dt><dd>${genre}</dd><dt>Age</dt><dd>${age}</dd>
+    <dt>Designed by</dt><dd>${designer}</dd><dt>Players</dt><dd>${players}</dd>
+    <dt>Subject</dt><dd>${subject}</dd></dl>`;
+  game.querySelector("h2").textContent = title;
+  game.querySelector(".cover").style.background = cards[selected].querySelector(".cover").style.background;
+}
+
+function go(next) {
+  clearTimeout(timer);
+  state = next;
+  linedUp = false;
+  fill();
+  render();
+  stage.scrollIntoView({ block: "nearest" });
+  if (state === "grid") {
+    const style = getComputedStyle(cards[selected]);
+    const wait = parseFloat(style.transitionDuration) * 1000;
+    timer = setTimeout(() => {
+      linedUp = true;
+      render();
+      // Scroll once the cards have arrived; the last one starts after every stagger.
+      const stagger = parseFloat(getComputedStyle(cards.at(selected - 1)).transitionDelay) * 1000;
+      timer = setTimeout(() => cards[selected].scrollIntoView({ block: "nearest" }), wait + stagger);
+    }, wait);
+  }
+  const target = state === "game" ? game.querySelector("button") : cards[selected].querySelector("button");
+  target.focus({ preventScroll: true });
+}
+
+const back = () => STATES[state].back && go(STATES[state].back);
+
+document.addEventListener("click", (e) => {
+  if (e.target.closest(".controls")) return;
+  if (state === "game") {
+    if (e.target.closest(".game button")) go(STATES.game.tap);
+    return;
+  }
+  const card = e.target.closest(".game-card");
+  if (card) {
+    // In the stack and the details view only the front card is active.
+    if (state === "ring" || state === "grid") selected = cards.indexOf(card);
+    go(STATES[state].tap);
+  } else if (!e.target.closest(".details")) {
+    back();
+  }
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") back(); });
+
+function applyControls() {
+  const root = document.documentElement.style;
+  root.setProperty("--motion-duration", `${$("#duration").value}ms`);
+  root.setProperty("--motion-stagger", `${$("#stagger").value}ms`);
+  root.setProperty("--motion-easing", $("#easing").value);
+  for (const input of document.querySelectorAll(".controls input"))
+    input.nextElementSibling.textContent = input.id === "count" ? input.value : `${input.value} ms`;
+}
+// Back to the start with a fresh set of cards, placed without animating.
+function reset() {
+  clearTimeout(timer);
+  state = "start";
+  build(+$("#count").value);
+  fill();
+  cards.forEach((c) => (c.style.transition = "none"));
+  render();
+  stage.offsetWidth; // apply the positions before transitions come back
+  cards.forEach((c) => (c.style.transition = ""));
+}
+
+// More than 8 cards on a narrow ring hide the back one.
+function limitCount() {
+  $("#count").max = phone.matches ? 8 : 12; // the browser lowers the value to fit
+  applyControls();
+}
+
+$(".controls").addEventListener("input", (e) => {
+  applyControls();
+  if (e.target.id === "count") reset();
+});
+phone.addEventListener("change", () => { limitCount(); reset(); });
+
+// Phone browsers fire resize as the address bar hides; redrawing then makes the grid jump.
+let width = innerWidth;
+addEventListener("resize", () => {
+  if (phone.matches && innerWidth === width) return;
+  width = innerWidth;
+  render();
+});
+
+limitCount();
+reset();
+</script>
+</body>
+</html>
