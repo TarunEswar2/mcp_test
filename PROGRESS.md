@@ -1,6 +1,8 @@
 # Progress
 
-**Now on:** Outcome 2, part D step D1 (plugin anatomy + Browse plugins screen).
+**Now on:** Outcome 2 complete (2026-12-10, explain-back passed). Next: outcome 3 (planning with EGM and the agents) or 4 (Figma design system); ask the guide to plan it. Part E done (2026-12-10): built `Projects\learning-team` + zip (contents checked) and reported the Cowork upload done. Part D done, D6 check passed (disable for a pause, uninstall when finished). D1-D5 done (2026-12-10): read Ponytail's hooks, installed the `claude` CLI with winget, tried Ponytail in `Projects\ponytail-sample`, then installed Ponytail and EGM here at local scope. `/context` baseline before they loaded: skills 6.6k, custom agents 608. Removed Ponytail's status line badge from user settings.
+
+Commits through `6fd0bf7` (colorexplorer skill) are pushed.
 
 Part C done (2026-12-10): made `hello-tokens`, tried `disable-model-invocation` and `$ARGUMENTS`, then turned it into `colorexplorer` (written for me on request) with a supporting file `style-rules.md`. Three homes check needed the clarifier ("style" treated as a fourth home; "done here or handed off?"); re-check passed. Skill commit still to be done.
 
@@ -68,8 +70,8 @@ Two habits run through every outcome:
 - [x] `git status` inside `mcp_test` shows its own repo, not TestGameEngine
 - [x] `git status` says "up to date with 'origin/main'" and my commits show on GitHub
 - [x] I pulled a change made on GitHub, merged a branch, and resolved a conflict myself
-- [ ] EGM and Ponytail show up in my installed plugins
-- [ ] I can name each agent and skill in `.claude/`, open its file, and say when Claude uses it
+- [x] EGM and Ponytail show up in my installed plugins
+- [x] I can name each agent and skill in `.claude/`, open its file, and say when Claude uses it
 - [ ] My Figma file in the IITG team has colour, type and spacing variables and at least one component
 - [ ] Claude reads my Figma file and tells me the variable names it found
 - [ ] The site's CSS uses variables with the same names as in Figma
