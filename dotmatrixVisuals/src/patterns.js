@@ -52,8 +52,8 @@ export const characters = (text) => {
 
 // ---------- Ripples ----------
 export const MOST_DROPS = 30; // the shader has room for exactly this many
-export const drops = []; // { x, y (pixels), at (seconds) }
-export function drop(x, y, at) {
-  drops.push({ x, y, at });
+export const drops = []; // { x, y (pixels), at (seconds), layer (null = every ripple layer) }
+export function drop(x, y, at, layer = null) {
+  drops.push({ x, y, at, layer });
   if (drops.length > MOST_DROPS) drops.shift();
 }

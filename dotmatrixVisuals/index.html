@@ -8,25 +8,36 @@
 </head>
 <body>
 <canvas id="screen" aria-label="A field of dots. Click, tap or drag to send out ripples."></canvas>
-<details class="panel left">
+<details class="panel left" id="colourPanel">
   <summary>Colour</summary>
   <form id="colours" autocomplete="off">
+    <div class="rows editing">
+      <label>Editing <select class="target"><option value="">Whole screen</option></select></label>
+      <button type="button" id="colourFollow" hidden>Same as whole screen</button>
+    </div>
       <div class="rows">
-        <label>Mode <select id="tint"><option value="white">White</option><option value="one">One colour</option><option value="gradient" selected>Gradient</option><option value="patches">Coloured patches</option></select></label>
+        <label>Mode <select id="tint"><option value="white">White</option><option value="one">One colour</option><option value="gradient" selected>Gradient</option><option value="patches">Coloured patches</option><option value="picture">From a picture or video</option></select></label>
         <label>Palette <select id="palette"></select></label>
         <label>Colour 1 <input type="text" class="hex" id="colour1" value="#00e5ff" maxlength="7" spellcheck="false"></label>
         <label>Colour 2 <input type="text" class="hex" id="colour2" value="#b46bff" maxlength="7" spellcheck="false"></label>
         <label>Colour 3 <input type="text" class="hex" id="colour3" value="#ff4fd8" maxlength="7" spellcheck="false"></label>
         <label>Coverage <input type="range" id="cover" min="0" max="100" step="5" value="40" data-unit="%"><output></output></label>
         <label>Direction <input type="range" id="tintAngle" min="0" max="360" step="5" value="30" data-unit="°"><output></output></label>
+        <label>File <input type="file" id="file" accept="image/*,video/*"></label>
+        <label>Size <input type="range" id="picSize" min="20" max="100" step="5" value="100" data-unit="%"><output></output></label>
+        <span id="picNote" role="status">Its colours paint your patterns.</span>
       </div>
   </form>
 </details>
-<details class="panel">
-  <summary>Debug</summary>
+<details class="panel" id="matrixPanel">
+  <summary>Matrix</summary>
   <form id="debug" autocomplete="off">
+    <div class="rows editing">
+      <label>Editing <select class="target"><option value="">Whole screen</option></select></label>
+      <button type="button" id="matrixFollow" hidden>Same as whole screen</button>
+    </div>
     <details class="group" open>
-      <summary>Pattern</summary>
+      <summary>Dot matrix</summary>
       <div class="rows">
         <label>Main <select id="look"><option value="dots">Dots</option><option value="ascii" selected>ASCII</option><option value="code">Code</option></select></label>
         <label>+ Dots <input type="range" id="mixDots" min="0" max="100" step="5" value="0" data-unit="%"><output></output></label>
@@ -38,57 +49,18 @@
         <label>Scramble <input type="range" id="scramble" min="0" max="12" value="5" data-unit="/s"><output></output></label>
       </div>
     </details>
-    <details class="group" open>
-      <summary>Water</summary>
-      <details class="section" open>
-        <summary>Ripples</summary>
-        <div class="rows">
-        <label>Wavelength <input type="range" id="wavelength" min="6" max="48" value="14"><output></output></label>
-        <label>Speed <input type="range" id="speed" min="0.3" max="2.5" step="0.1" value="1.5" data-unit="/s"><output></output></label>
-        <label>Rings <input type="range" id="rings" min="1" max="8" value="3"><output></output></label>
-        <label>Lasts <input type="range" id="lasts" min="1" max="10" step="0.5" value="4" data-unit="s"><output></output></label>
-        <label>Rain <input type="range" id="rain" min="0" max="5" step="0.2" value="1" data-unit="/s"><output></output></label>
-        </div>
-      </details>
-      <details class="section">
-        <summary>Flowing waves</summary>
-        <div class="rows">
-        <label>Strength <input type="range" id="flow" min="0" max="100" step="5" value="50" data-unit="%"><output></output></label>
-        <label>Width <input type="range" id="flowSize" min="16" max="120" step="2" value="48"><output></output></label>
-        <label>Speed <input type="range" id="flowSpeed" min="0" max="1.5" step="0.1" value="0.3" data-unit="/s"><output></output></label>
-        <label>Direction <input type="range" id="flowAngle" min="0" max="360" step="5" value="30" data-unit="°"><output></output></label>
-        </div>
-      </details>
-    </details>
     <button type="reset">Reset to default</button>
     <span id="fps"></span>
   </form>
 </details>
 
-<details class="panel bottom">
-  <summary>Sphere</summary>
-  <form id="sphere" autocomplete="off">
-      <div class="rows">
-        <label>Shape <select id="ball"><option value="off">Off</option><option value="rings" selected>Rings</option><option value="spiral">Spiral</option><option value="wobble">Wobble</option><option value="pulse">Pulse</option></select></label>
-        <label>Size <input type="range" id="ballSize" min="20" max="100" step="5" value="70" data-unit="%"><output></output></label>
-        <label>Waves <input type="range" id="ballWaves" min="1" max="12" value="5"><output></output></label>
-        <label>Speed <input type="range" id="ballSpeed" min="0" max="1.5" step="0.1" value="0.4" data-unit="/s"><output></output></label>
-        <label>Water <input type="range" id="behind" min="0" max="100" step="5" value="30" data-unit="%"><output></output></label>
-      </div>
-  </form>
-</details>
-
-<details class="panel bottom left" id="picturePanel">
-  <summary>Picture</summary>
-  <form id="pictureForm" autocomplete="off">
-      <div class="rows">
-        <label>GIF <input type="file" id="file" accept="image/gif,image/png,image/jpeg,image/webp"></label>
-        <label>Colours <select id="picColour"><option value="own">From the picture</option><option value="mine">My colours</option></select></label>
-        <label>Size <input type="range" id="picSize" min="20" max="100" step="5" value="90" data-unit="%"><output></output></label>
-        <label>Water <input type="range" id="picWater" min="0" max="100" step="5" value="20" data-unit="%"><output></output></label>
-        <button type="button" id="removePicture">Remove picture</button>
-        <span id="picNote" role="status">Or drag a file onto the screen.</span>
-      </div>
+<details class="panel bottom" id="patternPanel">
+  <summary>Patterns</summary>
+  <form id="patternForm" autocomplete="off">
+    <div id="layers"></div>
+    <div class="rows">
+      <label>Add <select id="addLayer"><option value="">Choose a pattern…</option></select></label>
+    </div>
   </form>
 </details>
 

@@ -1,4 +1,5 @@
-// Turns a GIF (or any image) into a list of small frames the matrix can show.
+// Reads a GIF, picture or video into something the matrix can show. loadMedia() gives
+// { width, height, at() -> the frame to show now, close() }.
 
 const LARGEST = 384; // pixels along the long side: the matrix has fewer dots than that
 // shortcut: all frames are decoded up front and long GIFs are cut here; decode as it plays if that bites
@@ -14,7 +15,33 @@ function shrink(source, width, height) {
   return canvas;
 }
 
-export async function loadPicture(file) {
+export async function loadMedia(file) {
+  return file.type.startsWith("video/") ? loadVideo(file) : loadImage(file);
+}
+
+// Videos play muted on a loop; the browser does the frame timing.
+async function loadVideo(file) {
+  const url = URL.createObjectURL(file);
+  const video = Object.assign(document.createElement("video"), { muted: true, loop: true, playsInline: true, src: url });
+  const close = () => {
+    video.pause();
+    video.removeAttribute("src");
+    URL.revokeObjectURL(url);
+  };
+  try {
+    await new Promise((resolve, reject) => {
+      video.onloadeddata = resolve;
+      video.onerror = () => reject(new Error("This browser can't play that video."));
+    });
+    await video.play();
+  } catch (error) {
+    close();
+    throw error;
+  }
+  return { width: video.videoWidth, height: video.videoHeight, at: () => video, close };
+}
+
+async function loadImage(file) {
   const frames = []; // { image, seconds }
   if (globalThis.ImageDecoder && (await ImageDecoder.isTypeSupported(file.type))) {
     const decoder = new ImageDecoder({ data: await file.arrayBuffer(), type: file.type });
@@ -34,7 +61,13 @@ export async function loadPicture(file) {
     const image = await createImageBitmap(file);
     frames.push({ image: shrink(image, image.width, image.height), seconds: 1 });
   }
-  return { frames, width: frames[0].image.width, height: frames[0].image.height };
+  const started = performance.now();
+  return {
+    width: frames[0].image.width,
+    height: frames[0].image.height,
+    at: () => frames[frameAt(frames, Math.max(0, performance.now() - started) / 1000)].image,
+    close() {},
+  };
 }
 
 // Which frame shows this many seconds after the start. Loops forever.

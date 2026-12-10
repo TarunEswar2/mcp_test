@@ -31,5 +31,13 @@ button[type="reset"] { margin: 10px 12px; width: calc(100% - 24px); }
 label > input.hex { border-left-width: 24px; }
 .panel.bottom { top: auto; bottom: 10px; }
 .panel.bottom > form { position: absolute; right: 0; bottom: 100%; margin-bottom: 6px; }
-.panel.bottom.left > form { right: auto; left: 0; }
 label > input[type="file"] { grid-column: 2 / -1; min-width: 0; font: inherit; }
+.editing { border-bottom: 1px solid #2c2c33; padding-top: 10px; }
+.order { display: flex; gap: 8px; }
+.order > button { flex: 1; }
+button:disabled { opacity: 0.4; cursor: default; }
+label.check { display: flex; }
+.group.clipped { margin-left: 16px; border-left: 2px solid #8ab4ff; }
+.eye { margin: -5px 10px -5px auto; padding: 3px 9px; font-weight: 400; letter-spacing: 0; text-transform: none; }
+.group > summary { align-items: center; }
+.group.off > summary > span { color: #77777f; text-decoration: line-through; }
