@@ -1,27 +1,46 @@
 // Connects the debug panel, the mouse and the clock to the renderer.
-import { MATRIX, STYLES, RAMPS, MOST_BLOCKS, characters, glitchLooks, drops, drop, keepBlocks, fillCodeMap } from "./patterns.js";
+import { MATRIX, SETS, PALETTES, characters, drops, drop, KINDS, shares, hexColour } from "./patterns.js";
 import { createRenderer } from "./renderer.js";
+import { loadPicture, frameAt } from "./picture.js";
 
 const $ = (id) => document.getElementById(id);
-for (const name of [...Object.keys(STYLES), "Custom"]) $("style").add(new Option(name));
-for (const name of [...Object.keys(RAMPS), "Custom"]) $("ramps").add(new Option(name));
+for (const name of [...Object.keys(SETS), "Custom"]) $("set").add(new Option(name));
+for (const name of [...Object.keys(PALETTES), "Custom"]) $("palette").add(new Option(name));
+const COLOURS = ["colour1", "colour2", "colour3"];
+const colour = {}; // the last complete hex code typed in each field
 
 // ---------- Settings ----------
 const SAVED = "dotmatrix";
-const fields = [...document.querySelectorAll("#debug input, #debug select")];
+const fields = [...document.querySelectorAll(".panel input:not([type=file]), .panel select")];
 const read = () => Object.fromEntries(fields.map((i) => [i.id, i.type === "range" ? Number(i.value) : i.value]));
 let o;
 
 function apply() {
-  // A look can't glitch into itself.
-  for (const option of $("into").options) option.hidden = option.disabled = option.value === $("look").value;
-  if ($("into").value === $("look").value) $("into").value = "both";
   // The menu always names whatever is in the box.
-  $("ramps").value = Object.keys(RAMPS).find((name) => RAMPS[name] === $("ramp").value) ?? "Custom";
-  o = read();
-  // Only show what the chosen look uses.
-  $("ramps").parentElement.hidden = $("ramp").parentElement.hidden = o.look !== "ascii";
-  $("codeGroup").hidden = o.look !== "code" && !glitchLooks(o.look, o.into).includes("code");
+  $("set").value = Object.keys(SETS).find((name) => SETS[name] === $("chars").value) ?? "Custom";
+  // While a code is half typed, keep showing the last complete one.
+  for (const id of COLOURS) {
+    const hex = hexColour($(id).value);
+    colour[id] = hex ?? colour[id] ?? $(id).defaultValue;
+    $(id).style.borderLeftColor = colour[id];
+    $(id).setAttribute("aria-invalid", !hex);
+  }
+  $("palette").value = Object.keys(PALETTES).find((name) => PALETTES[name].every((c, i) => c === colour[COLOURS[i]])) ?? "Custom";
+  o = { ...read(), ...colour };
+  const several = o.tint === "gradient" || o.tint === "patches";
+  $("palette").parentElement.hidden = $("colour2").parentElement.hidden = $("colour3").parentElement.hidden = !several;
+  $("colour1").parentElement.hidden = o.tint === "white";
+  $("tintAngle").parentElement.hidden = o.tint !== "gradient";
+  $("cover").parentElement.hidden = o.tint !== "patches";
+  for (const id of ["ballSize", "ballWaves", "ballSpeed", "behind"]) $(id).parentElement.hidden = o.ball === "off";
+  // Only show settings that change something. The main texture needs no slider of its own.
+  const mix = [o.mixDots, o.mixAscii, o.mixCode];
+  ["mixDots", "mixAscii", "mixCode"].forEach((id, i) => ($(id).parentElement.hidden = KINDS[i] === o.look));
+  const [, ascii, code] = shares(o.look, mix);
+  for (const id of ["set", "chars"]) $(id).parentElement.hidden = !ascii && !code;
+  $("scramble").parentElement.hidden = !code;
+  $("patch").parentElement.hidden = shares(o.look, mix)[KINDS.indexOf(o.look)] === 1; // no mix, no patches
+  if (o.tint === "patches") $("patch").parentElement.hidden = false; // it sizes the colours too
   for (const i of fields) if (i.type === "range") i.nextElementSibling.textContent = i.value + (i.dataset.unit || "");
 }
 function changed() {
@@ -37,17 +56,27 @@ try {
 } catch {}
 apply();
 
-$("debug").addEventListener("input", (event) => {
-  // Picking a style fills in its characters; typing your own switches to Custom.
-  if (event.target.id === "style" && STYLES[event.target.value]) $("chars").value = STYLES[event.target.value];
-  if (event.target.id === "ramps") {
-    if (RAMPS[event.target.value]) $("ramp").value = RAMPS[event.target.value];
-    else return $("ramp").select(); // Custom: ready to type your own
+function onInput(event) {
+  // Picking a set fills in its characters; typing your own switches the menu to Custom.
+  if (event.target.id === "set") {
+    if (SETS[event.target.value]) $("chars").value = SETS[event.target.value];
+    else return $("chars").select(); // Custom: ready to type your own
   }
-  if (event.target.id === "chars") $("style").value = "Custom";
+  if (event.target.id === "palette") PALETTES[event.target.value]?.forEach((c, i) => ($(COLOURS[i]).value = c));
   changed();
+}
+for (const id of ["debug", "colours", "sphere", "pictureForm"]) $(id).addEventListener("input", onInput);
+// Leaving a colour field tidies it up ("0ff" becomes "#00ffff").
+$("colours").addEventListener("change", (event) => {
+  if (COLOURS.includes(event.target.id)) event.target.value = colour[event.target.id];
 });
-$("debug").addEventListener("reset", () => setTimeout(changed)); // values change just after this event
+// "Reset to default" resets all the panels. Values change just after this event.
+$("debug").addEventListener("reset", () => {
+  $("colours").reset();
+  $("sphere").reset();
+  $("pictureForm").reset();
+  setTimeout(changed);
+});
 
 // ---------- Clicking and dragging ----------
 const canvas = $("screen");
@@ -71,6 +100,32 @@ canvas.addEventListener("pointermove", (event) => {
 });
 for (const type of ["pointerup", "pointercancel"]) canvas.addEventListener(type, (event) => trails.delete(event.pointerId));
 
+// ---------- A picture or GIF ----------
+let picture = null; // { frames, width, height, started }
+async function usePicture(file) {
+  if (!file) return;
+  $("picNote").textContent = "Loading…";
+  try {
+    picture = { ...(await loadPicture(file)), started: clock() };
+    $("picNote").textContent = picture.frames.length > 1 ? `Playing ${picture.frames.length} frames.` : "Showing a still picture.";
+  } catch {
+    $("picNote").textContent = "Couldn't read that file. Try a GIF, PNG or JPEG.";
+    $("picturePanel").open = true;
+  }
+}
+$("file").addEventListener("change", () => usePicture($("file").files[0]));
+$("removePicture").addEventListener("click", () => {
+  picture = null;
+  $("file").value = "";
+  $("picNote").textContent = "Or drag a file onto the screen.";
+});
+// Dropping a file anywhere on the page works too.
+addEventListener("dragover", (event) => event.preventDefault());
+addEventListener("drop", (event) => {
+  event.preventDefault();
+  usePicture(event.dataTransfer.files[0]);
+});
+
 // ---------- Every frame ----------
 let renderer;
 try {
@@ -80,18 +135,19 @@ try {
   throw error;
 }
 
-let codeMap = new Uint8Array(0);
 let travelled = 0, last = clock(), nextRain = 0;
 let frames = 0, countedFrom = clock();
-let from = o.look, to = o.look, switched = 1; // for dissolving from one look to the next
+let ballPhase = 0; // how many waves have passed over the sphere
+const wanted = () => shares(o.look, [o.mixDots, o.mixAscii, o.mixCode]);
+let showing = wanted(); // eases towards what's wanted, so changes dissolve instead of jumping
 
 function loop() {
   const now = clock();
   // Added up step by step, so changing the speed doesn't make the waves jump.
   const passed = Math.min(now - last, 0.1);
   travelled += passed * o.flowSpeed;
-  if (o.look !== to) [from, to, switched] = [to, o.look, 0];
-  switched = Math.min(1, switched + passed); // about a second
+  ballPhase += passed * o.ballSpeed;
+  showing = wanted().map((v, i) => showing[i] + Math.max(-passed, Math.min(passed, v - showing[i])));
   last = now;
   const width = canvas.clientWidth, height = canvas.clientHeight;
 
@@ -106,19 +162,25 @@ function loop() {
   const cols = Math.ceil(width / cell), rows = Math.ceil(height / cell);
   const origin = { x: (width - cell * cols) / 2, y: (height - cell * rows) / 2 };
 
-  const shades = characters(o.ramp), code = characters(o.chars);
-  renderer.setCharacters([...shades, ...code]);
-  const across = Math.max(1, Math.ceil(cols / MATRIX.charDots)), down = Math.max(1, Math.ceil(rows / MATRIX.charDots));
-  if (codeMap.length !== across * down * 3) codeMap = new Uint8Array(across * down * 3);
-  keepBlocks(now, Math.round((o.glitch / 100) * MOST_BLOCKS), width, height);
-  fillCodeMap(codeMap, now, o, across, down, code.length);
+  const set = characters(o.chars);
+  renderer.setCharacters(set);
+
+  let pictureBox = null; // centred, as big as fits
+  if (picture) {
+    renderer.setPicture(picture.frames[frameAt(picture.frames, Math.max(0, now - picture.started))].image);
+    const scale = (o.picSize / 100) * Math.min(width / picture.width, height / picture.height);
+    const w = picture.width * scale, h = picture.height * scale;
+    pictureBox = [(width - w) / 2, (height - h) / 2, w, h];
+  }
 
   renderer.draw({
-    width, height, origin, travelled, codeMap, across, down,
+    pictureBox,
+    width, height, origin, travelled, ballPhase,
+    time: now,
     dpr: devicePixelRatio || 1,
     settings: o,
-    from, switched,
-    shades: shades.length,
+    count: set.length,
+    shares: showing,
     drops: drops.map((d) => ({ x: (d.x - origin.x) / cell - 0.5, y: (d.y - origin.y) / cell - 0.5, age: now - d.at })),
   });
 

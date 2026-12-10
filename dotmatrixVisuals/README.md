@@ -1,7 +1,7 @@
 # Dot matrix visuals
 
-A full-screen dot matrix with water ripples, flowing waves, an ASCII look and
-"corrupt code" patches. Drawn on the graphics card with WebGL2. Nothing to install.
+A full-screen dot matrix with water ripples and flowing waves. Pick dots, ASCII
+or flickering code as the main texture and mix in the other two, in colour or white. Drawn on the graphics card with WebGL2. Nothing to install.
 
 ## Run it
 
@@ -18,7 +18,8 @@ change things.
 | --- | --- |
 | `index.html`, `style.css` | The page and the debug panel |
 | `src/renderer.js` | The shader: how every pixel is drawn |
-| `src/patterns.js` | Ripples and corrupt-code patches over time |
+| `src/patterns.js` | Character sets, palettes and ripples |
+| `src/picture.js` | Reads a GIF or image into frames |
 | `src/main.js` | Panel, mouse and the frame loop |
 | `serve.js` | Local web server |
 | `test.js` | Tests (`npm test`) |

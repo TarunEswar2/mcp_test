@@ -8,15 +8,34 @@
 </head>
 <body>
 <canvas id="screen" aria-label="A field of dots. Click, tap or drag to send out ripples."></canvas>
+<details class="panel left">
+  <summary>Colour</summary>
+  <form id="colours" autocomplete="off">
+      <div class="rows">
+        <label>Mode <select id="tint"><option value="white">White</option><option value="one">One colour</option><option value="gradient" selected>Gradient</option><option value="patches">Coloured patches</option></select></label>
+        <label>Palette <select id="palette"></select></label>
+        <label>Colour 1 <input type="text" class="hex" id="colour1" value="#00e5ff" maxlength="7" spellcheck="false"></label>
+        <label>Colour 2 <input type="text" class="hex" id="colour2" value="#b46bff" maxlength="7" spellcheck="false"></label>
+        <label>Colour 3 <input type="text" class="hex" id="colour3" value="#ff4fd8" maxlength="7" spellcheck="false"></label>
+        <label>Coverage <input type="range" id="cover" min="0" max="100" step="5" value="40" data-unit="%"><output></output></label>
+        <label>Direction <input type="range" id="tintAngle" min="0" max="360" step="5" value="30" data-unit="°"><output></output></label>
+      </div>
+  </form>
+</details>
 <details class="panel">
   <summary>Debug</summary>
   <form id="debug" autocomplete="off">
     <details class="group" open>
-      <summary>Matrix</summary>
+      <summary>Pattern</summary>
       <div class="rows">
-        <label>Look <select id="look"><option value="ascii">ASCII</option><option value="dots">Dots</option><option value="code">Corrupt code</option></select></label>
-        <label>Shades <select id="ramps"></select></label>
-        <label>Characters <input type="text" id="ramp" maxlength="40" spellcheck="false" value=".:-=+*#%8@" title="Characters from faintest to brightest"></label>
+        <label>Main <select id="look"><option value="dots">Dots</option><option value="ascii" selected>ASCII</option><option value="code">Code</option></select></label>
+        <label>+ Dots <input type="range" id="mixDots" min="0" max="100" step="5" value="0" data-unit="%"><output></output></label>
+        <label>+ ASCII <input type="range" id="mixAscii" min="0" max="100" step="5" value="0" data-unit="%"><output></output></label>
+        <label>+ Code <input type="range" id="mixCode" min="0" max="100" step="5" value="20" data-unit="%"><output></output></label>
+        <label>Patch size <input type="range" id="patch" min="4" max="120" step="2" value="36"><output></output></label>
+        <label>Characters <select id="set"></select></label>
+        <label>Own text <input type="text" id="chars" maxlength="80" spellcheck="false" value=".:-=+*#%8@" title="Faintest first"></label>
+        <label>Scramble <input type="range" id="scramble" min="0" max="12" value="5" data-unit="/s"><output></output></label>
       </div>
     </details>
     <details class="group" open>
@@ -41,25 +60,35 @@
         </div>
       </details>
     </details>
-    <details class="group" open>
-      <summary>Glitch</summary>
-      <div class="rows">
-        <label>Amount <input type="range" id="glitch" min="0" max="100" step="5" value="25" data-unit="%"><output></output></label>
-        <label>Into <select id="into"><option value="both">Both others</option><option value="ascii">ASCII</option><option value="dots">Dots</option><option value="code">Corrupt code</option></select></label>
-        <label>Patch width <input type="range" id="codeWide" min="8" max="120" step="2" value="36"><output></output></label>
-        <label>Patch height <input type="range" id="codeTall" min="2" max="48" step="1" value="12"><output></output></label>
-      </div>
-    </details>
-    <details class="group" id="codeGroup" open>
-      <summary>Corrupt code</summary>
-      <div class="rows">
-        <label>Style <select id="style"></select></label>
-        <label>Characters <input type="text" id="chars" maxlength="80" spellcheck="false" value="{}[]()&lt;&gt;;=/\_+*&amp;|!?01"></label>
-        <label>Scramble <input type="range" id="scramble" min="0" max="12" value="5" data-unit="/s"><output></output></label>
-      </div>
-    </details>
     <button type="reset">Reset to default</button>
     <span id="fps"></span>
+  </form>
+</details>
+
+<details class="panel bottom">
+  <summary>Sphere</summary>
+  <form id="sphere" autocomplete="off">
+      <div class="rows">
+        <label>Shape <select id="ball"><option value="off">Off</option><option value="rings" selected>Rings</option><option value="spiral">Spiral</option><option value="wobble">Wobble</option><option value="pulse">Pulse</option></select></label>
+        <label>Size <input type="range" id="ballSize" min="20" max="100" step="5" value="70" data-unit="%"><output></output></label>
+        <label>Waves <input type="range" id="ballWaves" min="1" max="12" value="5"><output></output></label>
+        <label>Speed <input type="range" id="ballSpeed" min="0" max="1.5" step="0.1" value="0.4" data-unit="/s"><output></output></label>
+        <label>Water <input type="range" id="behind" min="0" max="100" step="5" value="30" data-unit="%"><output></output></label>
+      </div>
+  </form>
+</details>
+
+<details class="panel bottom left" id="picturePanel">
+  <summary>Picture</summary>
+  <form id="pictureForm" autocomplete="off">
+      <div class="rows">
+        <label>GIF <input type="file" id="file" accept="image/gif,image/png,image/jpeg,image/webp"></label>
+        <label>Colours <select id="picColour"><option value="own">From the picture</option><option value="mine">My colours</option></select></label>
+        <label>Size <input type="range" id="picSize" min="20" max="100" step="5" value="90" data-unit="%"><output></output></label>
+        <label>Water <input type="range" id="picWater" min="0" max="100" step="5" value="20" data-unit="%"><output></output></label>
+        <button type="button" id="removePicture">Remove picture</button>
+        <span id="picNote" role="status">Or drag a file onto the screen.</span>
+      </div>
   </form>
 </details>
 

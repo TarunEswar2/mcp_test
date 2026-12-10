@@ -7,7 +7,7 @@ button, select, input[type="text"] { font: inherit; color: inherit; background: 
 button { cursor: pointer; }
 .panel > summary { width: max-content; margin-left: auto; background: #1c1c21; border: 1px solid #34343c; border-radius: 6px; padding: 7px 14px; }
 .panel[open] > summary { border-color: #77777f; }
-form { width: min(300px, calc(100vw - 20px)); max-height: calc(100vh - 66px); max-height: calc(100dvh - 66px); overflow: auto; margin-top: 6px; background: rgba(18, 18, 21, 0.94); border: 1px solid #2c2c33; border-radius: 10px; }
+form { width: min(300px, calc(100vw - 20px)); max-height: calc(100vh - 116px); max-height: calc(100dvh - 116px); overflow: auto; margin-top: 6px; background: rgba(18, 18, 21, 0.94); border: 1px solid #2c2c33; border-radius: 10px; }
 .group { border-bottom: 1px solid #2c2c33; }
 .group > summary, .section > summary { display: flex; justify-content: space-between; padding: 11px 12px; }
 .group > summary { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
@@ -26,3 +26,10 @@ input[type="range"] { width: 100%; min-width: 0; accent-color: #fff; }
 output { white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; color: #9a9aa3; }
 button[type="reset"] { margin: 10px 12px; width: calc(100% - 24px); }
 #fps { display: block; padding: 0 12px 10px; color: #9a9aa3; font-variant-numeric: tabular-nums; }
+.panel.left { right: auto; left: 10px; }
+.panel.left > summary { margin-left: 0; }
+label > input.hex { border-left-width: 24px; }
+.panel.bottom { top: auto; bottom: 10px; }
+.panel.bottom > form { position: absolute; right: 0; bottom: 100%; margin-bottom: 6px; }
+.panel.bottom.left > form { right: auto; left: 0; }
+label > input[type="file"] { grid-column: 2 / -1; min-width: 0; font: inherit; }
