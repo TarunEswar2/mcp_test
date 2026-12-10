@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Names on a sphere</title>
+<!-- Everything is in this one file, so it looks the same in any preview. -->
+<style>
+body { margin: 0; height: 100vh; overflow: hidden; background: #fff; color: #161616; font-family: system-ui, sans-serif; }
+/* Matches SphereCard/Cover in Figma, scaled to 70% so ten fit on the sphere. */
+.name { position: absolute; left: 50%; top: 50%; box-sizing: border-box; width: 140px; padding: 11px; border: 1px solid #e2e2df; border-radius: 6px; background: #fff; font-size: 17px; font-weight: 700; white-space: nowrap; }
+.name::before { content: ""; display: block; height: 84px; margin-bottom: 6px; border-radius: 6px; background: #e2e2df; }
+label { display: grid; grid-template-columns: 58px 1fr 78px; align-items: center; gap: 10px; font-size: 13px; }
+output { text-align: right; font-variant-numeric: tabular-nums; color: #6b6b68; }
+input[type="range"] { width: 100%; min-width: 0; }
+input { accent-color: #161616; }
+.bar { position: fixed; left: 5%; right: 5%; bottom: 14px; z-index: 1000; display: grid; grid-template-columns: 64px 1fr 74px; align-items: end; gap: 12px; font-size: 13px; }
+.bar button { padding: 6px 0; }
+.bar output { padding-bottom: 2px; }
+.timeline { display: grid; gap: 4px; }
+.timeline > input { margin: 0; }
+.phases { display: flex; gap: 2px; font-size: 11px; text-align: center; white-space: nowrap; }
+.phases span { overflow: hidden; border-bottom: 3px solid #161616; padding-bottom: 2px; }
+.phases span:nth-child(2) { border-color: #8a8a86; }
+.phases span:nth-child(3) { border-color: #c4c4bf; }
+/* Two sliders stacked on one track; only their handles can be grabbed. */
+.markers { position: relative; height: 18px; }
+.markers input { position: absolute; left: 0; top: 0; width: 100%; height: 18px; margin: 0; appearance: none; background: none; pointer-events: none; }
+.markers input::-webkit-slider-thumb { appearance: none; width: 16px; height: 18px; background: #161616; clip-path: polygon(0 0, 100% 0, 100% 45%, 50% 100%, 0 45%); cursor: ew-resize; pointer-events: auto; }
+.markers input::-moz-range-thumb { width: 16px; height: 18px; border: 0; border-radius: 2px; background: #161616; cursor: ew-resize; pointer-events: auto; }
+.markers input:focus-visible::-webkit-slider-thumb { background: #2563eb; }
+.panel { position: fixed; top: 12px; right: 12px; z-index: 1001; max-height: calc(100vh - 110px); overflow: auto; background: #fff; border: 1px solid #e2e2df; border-radius: 8px; }
+.panel summary { padding: 8px 12px; cursor: pointer; font-size: 13px; font-weight: 600; }
+.panel > div { display: grid; gap: 8px; width: 270px; max-width: calc(100vw - 50px); padding: 4px 12px 12px; }
+.group { border-top: 1px solid #e2e2df; }
+.panel .group summary { padding: 8px 0 0; }
+.group div { display: grid; gap: 10px; padding: 10px 0 4px; }
+button { padding: 6px; border: 1px solid #161616; border-radius: 6px; background: #fff; font: inherit; font-size: 13px; cursor: pointer; }
+.panel .check { grid-template-columns: 58px auto; justify-content: start; }
+#sphere { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); overflow: visible; fill: none; stroke: #c4c4bf; stroke-width: 1; }
+#guides { position: absolute; left: 50%; top: 50%; overflow: visible; fill: none; stroke: #8a8a86; stroke-dasharray: 5 4; }
+#sphere * { vector-effect: non-scaling-stroke; }
+/* Cards can be clicked once the grid is complete. */
+.name { text-align: left; color: #161616; }
+.name:disabled { cursor: default; }
+.name:enabled:hover, .name:focus-visible { border-color: #161616; }
+dialog { box-sizing: border-box; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #fff; color: #161616; }
+dialog[open] { animation: open 0.25s ease-out; }
+@keyframes open { from { opacity: 0; transform: scale(0.97); } }
+@media (prefers-reduced-motion: reduce) { dialog[open] { animation: none; } }
+.listing { max-width: 900px; margin: 0 auto; padding: 24px; }
+.listing button { padding: 6px 12px; }
+.cover { height: 45vh; margin-top: 16px; border-radius: 8px; background: #e2e2df; }
+.listing h2 { margin: 20px 0 8px; font-size: 32px; }
+.listing p { margin: 0 0 18px; color: #6b6b68; font-size: 16px; line-height: 1.5; }
+.listing dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 0; }
+.listing dl div { padding: 8px; border-radius: 8px; background: #efefed; }
+.listing dt { color: #6b6b68; font-size: 11px; }
+.listing dd { margin: 2px 0 0; font-size: 14px; font-weight: 600; }
+/* The d20, drawn as an SVG. Cards in front of the sphere pass over it. */
+#die { position: absolute; left: 50%; top: 50%; width: 68px; height: 68px; margin: -34px; padding: 0; border: 0; background: none; }
+#d20 { display: block; width: 100%; height: 100%; overflow: visible; stroke: #161616; stroke-width: 0.045; stroke-linejoin: round; }
+#d20 text { stroke: none; fill: #161616; font-size: 0.34px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+</style>
+</head>
+<body>
+<svg id="sphere" viewBox="-1 -1 2 2" aria-hidden="true" style="display: none"></svg>
+<svg id="guides" width="1" height="1" aria-hidden="true"></svg>
+<button type="button" id="die" aria-label="Roll the die and play the animation"><svg id="d20" viewBox="-1.05 -1.05 2.1 2.1" aria-hidden="true"></svg></button>
+<form id="debug" autocomplete="off">
+  <details class="panel">
+    <summary>Debug</summary>
+    <div>
+      <label>Cards <input type="range" id="count" min="1" max="100" step="1" value="10"><output></output></label>
+      <label>Seconds <input type="range" id="duration" min="2" max="20" step="0.5" value="6"><output></output></label>
+      <details class="group">
+        <summary>Spin</summary>
+        <div>
+          <label>Ramp up <input type="range" id="ramp" min="0" max="1" step="0.01" value="0.5"><output></output></label>
+          <label>Radial <input type="range" id="radial" min="0" max="1" step="0.01" value="0.3"><output></output></label>
+          <label>Tilt X <input type="range" id="tiltX" min="-90" max="90" step="1" value="0"><output></output></label>
+          <label>Tilt Y <input type="range" id="tiltY" min="-90" max="90" step="1" value="0"><output></output></label>
+          <label>Tilt Z <input type="range" id="tiltZ" min="-90" max="90" step="1" value="0"><output></output></label>
+          <label>Angle <input type="range" id="angle" min="-90" max="90" step="1" value="0"><output></output></label>
+          <label class="check">Sphere <input type="checkbox" id="show"></label>
+        </div>
+      </details>
+      <details class="group">
+        <summary>Die</summary>
+        <div>
+          <label>Rolls <input type="range" id="rolls" min="1" max="10" step="1" value="4"><output></output></label>
+          <label>Settle <input type="range" id="settle" min="0" max="1" step="0.01" value="0.5"><output></output></label>
+        </div>
+      </details>
+      <details class="group">
+        <summary>Fly away</summary>
+        <div>
+          <label>Card <select id="solo"><option value="">Auto</option></select></label>
+          <label>Fling <input type="range" id="fling" min="0" max="1" step="0.01" value="0.5"><output></output></label>
+        </div>
+      </details>
+      <details class="group">
+        <summary>Arrange</summary>
+        <div>
+          <label class="check">Show grid <input type="checkbox" id="showGrid"></label>
+          <label>Columns <input type="range" id="columns" min="0" max="12" step="1" value="0"><output></output></label>
+          <label>Gap <input type="range" id="gap" min="0" max="60" step="1" value="16"><output></output></label>
+          <label>Bounce <input type="range" id="bounce" min="0" max="1" step="0.01" value="0.5"><output></output></label>
+        </div>
+      </details>
+      <button type="reset">Reset to default</button>
+    </div>
+  </details>
+  <div class="bar">
+    <button type="button" id="play">Play</button>
+    <div class="timeline">
+      <div class="phases" id="phases" aria-hidden="true"><span>Spin</span><span>Fly away</span><span>Arrange</span></div>
+      <div class="markers">
+        <input type="range" id="flyAt" min="0" max="1" step="0.01" value="0.5" aria-label="Fly away starts at">
+        <input type="range" id="arrangeAt" min="0" max="1" step="0.01" value="0.65" aria-label="Arrange starts at">
+      </div>
+      <input type="range" id="t" min="0" max="1" step="0.001" value="0" aria-label="Timeline">
+    </div>
+    <output id="now"></output>
+  </div>
+</form>
+<!-- Placeholder details: only the name changes from card to card. -->
+<dialog id="listing" aria-labelledby="gameName">
+  <div class="listing">
+    <button type="button" id="back">&larr; Back to grid</button>
+    <div class="cover"></div>
+    <h2 id="gameName"></h2>
+    <p>A short description of the game goes here: what you do, and what makes it fun.</p>
+    <dl>
+      <div><dt>Players</dt><dd>2&ndash;4</dd></div>
+      <div><dt>Play time</dt><dd>30 min</dd></div>
+      <div><dt>Age</dt><dd>10+</dd></div>
+      <div><dt>Designed by</dt><dd>Student name</dd></div>
+      <div><dt>Subject</dt><dd>Course name</dd></div>
+    </dl>
+  </div>
+</dialog>
+<script>
+const NAMES = ["Moss Maze", "Sky Raiders", "Salt Road", "Prism", "Rapid Fire",
+  "City Grid", "Tile Tide", "Comet Run", "Granary", "Word Knot"];
+const slider = document.getElementById("t");
+const radial = document.getElementById("radial");
+const flyAt = document.getElementById("flyAt");
+const arrangeAt = document.getElementById("arrangeAt");
+const duration = document.getElementById("duration");
+const play = document.getElementById("play");
+const showGrid = document.getElementById("showGrid");
+const columns = document.getElementById("columns");
+const gap = document.getElementById("gap");
+const guides = document.getElementById("guides");
+const ramp = document.getElementById("ramp");
+const fling = document.getElementById("fling");
+const bounce = document.getElementById("bounce");
+const rolls = document.getElementById("rolls");
+const settle = document.getElementById("settle");
+const solo = document.getElementById("solo");
+const show = document.getElementById("show");
+const tilts = ["tiltX", "tiltY", "tiltZ"].map((id) => document.getElementById(id));
+const wordAngle = document.getElementById("angle");
+
+// Rotates a point by the three tilts. x points right, y down the screen, z towards you.
+// X tips it towards you or away, Y swings it left or right, Z leans it sideways.
+function tilted(x, y, z) {
+  const [ax, ay, az] = tilts.map((t) => (t.value * Math.PI) / 180);
+  [y, z] = [y * Math.cos(ax) + z * Math.sin(ax), z * Math.cos(ax) - y * Math.sin(ax)];
+  [x, z] = [x * Math.cos(ay) + z * Math.sin(ay), z * Math.cos(ay) - x * Math.sin(ay)];
+  [x, y] = [x * Math.cos(az) - y * Math.sin(az), x * Math.sin(az) + y * Math.cos(az)];
+  return [x, y, z];
+}
+const sphere = document.getElementById("sphere");
+const count = document.getElementById("count");
+const items = [];
+const random = []; // each card's radial movement, so dragging back and forth shows the same thing
+
+// Adds or removes cards until there are as many as the Cards slider says.
+function setCount(wanted) {
+  while (items.length < wanted) {
+    const i = items.length;
+    const round = Math.floor(i / NAMES.length); // past the last name, repeat with a number
+    const name = NAMES[i % NAMES.length] + (round ? ` ${round + 1}` : "");
+    const item = document.createElement("button");
+    item.type = "button";
+    item.className = "name";
+    item.textContent = name;
+    item.addEventListener("click", () => {
+      gameName.textContent = name;
+      listing.showModal();
+    });
+    document.body.append(item);
+    items.push(item);
+    random.push({
+      height: 0.3 + Math.random() * 0.7,
+      cycles: 1 + Math.floor(Math.random() * 4), // whole numbers, so 0 and 1 on the main slider match
+      start: Math.random() * 2 * Math.PI,
+    });
+    solo.add(new Option(name, i));
+  }
+  while (items.length > wanted) {
+    items.pop().remove();
+    random.pop();
+    solo.remove(items.length + 1); // option 0 is "Auto"
+  }
+}
+
+function draw() {
+  setCount(Number(count.value));
+  // Leaves room for half a card above and below, and the main slider.
+  const radius = Math.max(60, Math.min(innerWidth * 0.34, innerHeight / 2 - 160));
+  showValues();
+  // The timeline has three parts, split by the two markers. Each of these goes 0 to 1 during its part.
+  const main = Number(slider.value);
+  const a = Number(flyAt.value);
+  const b = Number(arrangeAt.value);
+  const clamp = (n) => Math.min(1, Math.max(0, n));
+  const spun = clamp(main / a);
+  const flown = clamp((main - a) / (b - a));
+  const arranged = clamp((main - b) / (1 - b));
+  [a, b - a, 1 - b].forEach((width, i) => (phases.children[i].style.flex = `${width} 1 0`));
+
+  const mix = (from, to, k) => from + (to - from) * k;
+  const ease = (k) => k * k * (3 - 2 * k);
+  const over = bounce.value * 3.4; // 0 glides in, higher overshoots then snaps back
+  const land = (k) => 1 + (over + 1) * (k - 1) ** 3 + over * (k - 1) ** 2;
+
+  // "Ramp up" at 0 is one steady turn. Higher eases in more gently and reaches a faster top speed.
+  const turns = 1 + 2 * ramp.value;
+  const turn = spun ** (1 + 4 * ramp.value) * turns * 2 * Math.PI;
+  drawSphere(radius, turn);
+  // The die rolls in the middle while the cards spin, then rises to the top as they fly away.
+  // It starts fast and slows down: "Settle" at 0 is a steady roll, higher is a faster start and a longer wind-down.
+  const rolled = 1 - (1 - clamp(main / b)) ** (1 + 4 * settle.value);
+  const rise = ease(flown);
+  die.style.transform = `translateY(${mix(0, 48 - innerHeight / 2, rise)}px) scale(${mix(1.4, 0.85, rise)})`;
+  die.style.zIndex = flown > 0 ? 300 : 50;
+  // Whole turns each way, so it always lands on the 20.
+  drawDie(rolled * rolls.value * 2 * Math.PI, rolled * Math.max(1, rolls.value - 1) * 2 * Math.PI);
+  if (gather !== null) {
+    // The die falls from the top, speeding up, and hops once where it lands.
+    const fall = clamp(gather / 0.45);
+    const hop = Math.sin(Math.PI * clamp((gather - 0.45) / 0.2)) * 36;
+    die.style.transform = `translateY(${mix(48 - innerHeight / 2, 0, fall * fall) - hop}px) scale(${mix(0.85, 1.4, fall)})`;
+    die.style.zIndex = 300;
+    // It keeps tumbling the whole way, speeding up to exactly the speed the roll starts at when Play takes over.
+    const tumble = (n) => {
+      const endSpeed = (n * 2 * Math.PI * (1 + 4 * settle.value) * INTRO_MS) / (b * duration.value * 1000);
+      const wholeTurns = Math.max(1, Math.round((endSpeed * 0.75) / (2 * Math.PI)));
+      const startSpeed = wholeTurns * 4 * Math.PI - endSpeed;
+      return startSpeed * gather + ((endSpeed - startSpeed) * gather ** 2) / 2;
+    };
+    drawDie(tumble(Number(rolls.value)), tumble(Math.max(1, rolls.value - 1)));
+  }
+  sphere.style.opacity = 1 - flown;
+  // Past 10 cards they shrink so the sphere doesn't get crowded (100 cards are 40% size).
+  const size = Math.min(1, (10 / items.length) ** 0.4);
+  // The card that stays: the one picked, or else whichever is at the front when top speed is reached.
+  const depth = (i) => {
+    const y = 1 - (2 * (i + 0.5)) / items.length;
+    const angle = i * 2.39996 + turns * 2 * Math.PI;
+    return tilted(Math.sqrt(1 - y * y) * Math.sin(angle), y, Math.sqrt(1 - y * y) * Math.cos(angle))[2];
+  };
+  const keeper = solo.value !== "" ? Number(solo.value)
+    : items.map((_, i) => i).reduce((best, i) => (depth(i) > depth(best) ? i : best));
+
+  const grid = gridLayout(items.length);
+  const w = 140 * grid.scale;
+  const h = items[0].offsetHeight * grid.scale;
+  guides.innerHTML = !showGrid.checked ? "" : items.map((_, spot) => {
+    const [gx, gy] = grid.position(spot);
+    return `<rect x="${gx - w / 2}" y="${gy - h / 2}" width="${w}" height="${h}" rx="${6 * grid.scale}"/>`;
+  }).join("");
+
+  // In the grid the kept card takes the first spot; the others arrive one after another.
+  const others = items.length - 1;
+  const popTime = Math.max(0.75 / (others || 1), 0.15); // share of the arrange part one pop takes
+  let nextSpot = 1;
+
+  items.forEach((item, i) => {
+    // Spread the points evenly over a sphere: height in equal steps, angle by the golden angle.
+    const y = 1 - (2 * (i + 0.5)) / items.length;
+    const ring = Math.sqrt(1 - y * y);
+    const angle = i * 2.39996 + turn;
+    // z: 1 is nearest, -1 is furthest
+    const [x, ty, z] = tilted(ring * Math.sin(angle), y, ring * Math.cos(angle));
+    // Radial movement: each name lifts off the surface and settles back at its own random pace.
+    // lift stays between 0 and 1, so reach is never less than 1 (below the surface).
+    const { height, cycles, start } = random[i];
+    const lift = height * (1 - Math.cos(cycles * turn + start)) / 2;
+    const reach = 1 + radial.value * 0.5 * lift;
+    const near = Math.max(0, (z * reach + 1) / 2);
+    const spot = i === keeper ? 0 : nextSpot++;
+
+    // On the sphere.
+    let px = x * reach * radius;
+    let py = ty * reach * radius;
+    let tiltBy = Number(wordAngle.value);
+    let scale = (0.4 + 0.6 * near) * size;
+    let opacity = 0.25 + 0.75 * near;
+    let depthOrder = Math.round(near * 100);
+
+    if (i === keeper && flown > 0) {
+      // While the others fly off, it goes straight to the first spot in the grid.
+      const k = ease(flown);
+      const [gx, gy] = grid.position(0);
+      px = mix(px, gx, k);
+      py = mix(py, gy, k);
+      tiltBy = mix(tiltBy, 0, k);
+      scale = mix(scale, grid.scale, k);
+      opacity = mix(opacity, 1, k);
+      depthOrder = 200;
+    } else if (arranged > 0) {
+      // Pops up in its spot on its turn. The power below makes the gaps shorter as it goes.
+      const startAt = ((spot - 1) / (others - 1 || 1)) ** 0.7 * (1 - popTime);
+      const p = clamp((arranged - startAt) / popTime);
+      [px, py] = grid.position(spot);
+      tiltBy = 0;
+      scale = grid.scale * land(p);
+      opacity = clamp(p * 2);
+    } else if (flown > 0) {
+      // Thrown off in the direction it was spinning.
+      const dx = px + z * radius;
+      const dist = (flown * (0.5 + Number(fling.value)) * Math.hypot(innerWidth, innerHeight)) / (Math.hypot(dx, py) || 1);
+      tiltBy += flown * 90 * Math.sign(dx);
+      [px, py] = [px + dx * dist, py + py * dist];
+      opacity *= 1 - flown;
+    }
+
+    if (gather !== null) {
+      // Once the die is nearly down, each card leaves its grid spot for its place on the sphere.
+      const k = ease(clamp((gather - 0.35) / 0.65));
+      const [gx, gy] = grid.position(spot);
+      px = mix(gx, px, k);
+      py = mix(gy, py, k);
+      tiltBy = mix(0, tiltBy, k);
+      scale = mix(grid.scale, scale, k);
+      opacity = mix(1, opacity, k);
+    }
+
+    item.style.transform = `translate(-50%, -50%) translate(${px}px, ${py}px) rotate(${tiltBy}deg) scale(${scale})`;
+    item.style.opacity = opacity;
+    item.style.zIndex = depthOrder;
+    item.disabled = arranged < 1;
+  });
+}
+
+// Where each grid spot is. Columns "Auto" picks whatever lets the cards be biggest on this screen.
+function gridLayout(count) {
+  const cell = { w: 140 + Number(gap.value), h: items[0].offsetHeight + Number(gap.value) };
+  const fit = (cols) => {
+    const rows = Math.ceil(count / cols);
+    const scale = Math.min(1, (innerWidth - 24) / (cols * cell.w), (innerHeight - 180) / (rows * cell.h));
+    return { scale, cols, rows };
+  };
+  const wanted = Number(columns.value);
+  let best = fit(wanted ? Math.min(wanted, count) : 1);
+  for (let c = 2; !wanted && c <= count; c++) if (fit(c).scale > best.scale) best = fit(c);
+  const { scale, cols, rows } = best;
+  return {
+    scale,
+    position(i) {
+      const row = Math.floor(i / cols);
+      const inRow = Math.min(cols, count - row * cols); // centres a short last row
+      return [(i % cols - (inRow - 1) / 2) * cell.w * scale, (row - (rows - 1) / 2) * cell.h * scale];
+    },
+  };
+}
+
+// The sphere the names sit on when Radial is 0: an outline, rings of latitude,
+// and lines of longitude that turn with the main slider.
+function drawSphere(radius, turn) {
+  sphere.style.display = show.checked ? "" : "none";
+  sphere.setAttribute("width", radius * 2);
+  sphere.setAttribute("height", radius * 2);
+  // A line on the sphere: 49 points, each given as [height, angle around the axis].
+  const line = (point) => {
+    const points = Array.from({ length: 49 }, (_, i) => {
+      const [y, a] = point(i / 48);
+      const ring = Math.sqrt(Math.max(0, 1 - y * y));
+      return tilted(ring * Math.sin(a), y, ring * Math.cos(a)).slice(0, 2).join(",");
+    });
+    return `<polyline points="${points.join(" ")}"/>`;
+  };
+  let shapes = `<circle r="1"/>`;
+  for (const y of [-0.66, -0.33, 0, 0.33, 0.66]) shapes += line((f) => [y, f * 2 * Math.PI]);
+  for (let i = 0; i < 12; i++) shapes += line((f) => [-Math.cos(f * Math.PI), turn + (i * Math.PI) / 6]);
+  sphere.innerHTML = shapes;
+}
+
+// Writes "current / max" beside each slider.
+function showValues() {
+  for (const input of document.querySelectorAll("label input[type=range]")) {
+    const text = (n) =>
+      input.max === "1" ? Number(n).toFixed(2) : input.max === "90" ? `${n}°` : input === duration ? `${n}s` : input === gap ? `${n}px` : input === columns && n === "0" ? "Auto" : n;
+    input.nextElementSibling.textContent = `${text(input.value)} / ${text(input.max)}`;
+  }
+  now.textContent = `${Number(slider.value).toFixed(2)} / 1.00`;
+}
+
+// Play runs the timeline from where it is to the end, taking "Seconds" for the whole 0 to 1.
+let frame = 0;
+let gather = null; // 0 to 1 while the die drops and the cards regather, otherwise null
+function stop() {
+  gather = null;
+  cancelAnimationFrame(frame);
+  frame = 0;
+  play.textContent = "Play";
+}
+play.addEventListener("click", () => {
+  if (frame) return stop();
+  let at = Number(slider.value) >= 1 ? 0 : Number(slider.value);
+  let last = performance.now();
+  const tick = (time) => {
+    at = Math.min(1, at + Math.max(0, time - last) / 1000 / duration.value);
+    last = time;
+    slider.value = at;
+    draw();
+    if (at < 1) frame = requestAnimationFrame(tick);
+    else stop();
+  };
+  play.textContent = "Pause";
+  frame = requestAnimationFrame(tick);
+});
+slider.addEventListener("input", stop);
+
+// The markers can't pass each other, and each part keeps at least a little time.
+flyAt.addEventListener("input", () => (flyAt.value = Math.min(Math.max(flyAt.value, 0.05), arrangeAt.value - 0.05)));
+arrangeAt.addEventListener("input", () => (arrangeAt.value = Math.max(Math.min(arrangeAt.value, 0.95), Number(flyAt.value) + 0.05)));
+
+const die = document.getElementById("die");
+const d20 = document.getElementById("d20");
+
+// A d20 is an icosahedron: 12 corners, and a face wherever three corners are all neighbours.
+const PHI = (1 + Math.sqrt(5)) / 2;
+let corners = [-1, 1].flatMap((a) => [-PHI, PHI].flatMap((b) => [[0, a, b], [a, b, 0], [b, 0, a]]))
+  .map((p) => p.map((n) => n / Math.hypot(1, PHI)));
+const edge = (i, j) => Math.hypot(...corners[i].map((n, k) => n - corners[j][k]));
+const side = Math.min(...corners.slice(1).map((_, j) => edge(0, j + 1)));
+const joined = (i, j) => edge(i, j) < side * 1.01;
+const faces = [];
+for (let i = 0; i < 12; i++)
+  for (let j = i + 1; j < 12; j++)
+    for (let k = j + 1; k < 12; k++)
+      if (joined(i, j) && joined(j, k) && joined(i, k)) faces.push([i, j, k]);
+
+const turnX = ([x, y, z], a) => [x, y * Math.cos(a) - z * Math.sin(a), y * Math.sin(a) + z * Math.cos(a)];
+const turnY = ([x, y, z], a) => [x * Math.cos(a) + z * Math.sin(a), y, z * Math.cos(a) - x * Math.sin(a)];
+const turnZ = ([x, y, z], a) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a), z];
+const middle = (points) => [0, 1, 2].map((k) => (points[0][k] + points[1][k] + points[2][k]) / 3);
+
+// Turn the whole die so it comes to rest with the 20 facing you, the right way up.
+const first = () => faces[0].map((i) => corners[i]);
+let [nx, ny, nz] = middle(first());
+corners = corners.map((p) => turnY(p, -Math.atan2(nx, nz)));
+[nx, ny, nz] = middle(first());
+corners = corners.map((p) => turnX(p, Math.atan2(ny, nz)));
+const [topX, topY] = first()[0];
+corners = corners.map((p) => turnZ(p, -Math.PI / 2 - Math.atan2(topY, topX)));
+
+// Draws the die tumbled by two angles. Only the faces pointing at you are drawn.
+function drawDie(ax, ay) {
+  const turned = corners.map((p) => turnY(turnX(p, ax), ay));
+  d20.innerHTML = faces.map((face, n) => {
+    const p = face.map((i) => turned[i]);
+    const [cx, cy, cz] = middle(p);
+    const facing = cz / Math.hypot(cx, cy, cz);
+    if (facing <= 0) return "";
+    // The number lies flat on its face: "up" points at the first corner, "right" runs along the far edge.
+    const up = [p[0][0] - cx, p[0][1] - cy];
+    let right = [(p[2][0] - p[1][0]) / Math.sqrt(3), (p[2][1] - p[1][1]) / Math.sqrt(3)];
+    if (right[1] * up[0] - right[0] * up[1] < 0) right = right.map((v) => -v); // never mirrored
+    const number = 20 - n;
+    return `<polygon points="${p.map((q) => q.slice(0, 2).join(",")).join(" ")}" fill="hsl(0 0% ${70 + 30 * facing}%)"/>` +
+      `<text transform="matrix(${right[0] / 0.62} ${right[1] / 0.62} ${-up[0] / 0.62} ${-up[1] / 0.62} ${cx} ${cy})">${number}</text>`;
+  }).join("");
+}
+
+// Clicking the die while the grid is showing first drops it and regathers the sphere, then plays.
+const INTRO_MS = 1400;
+die.addEventListener("click", () => {
+  const fromGrid = gather === null && Number(slider.value) >= Number(arrangeAt.value);
+  stop();
+  slider.value = 0;
+  if (!fromGrid) return play.click();
+  const began = performance.now();
+  const tick = (time) => {
+    gather = Math.min(1, Math.max(0, time - began) / INTRO_MS);
+    draw();
+    if (gather < 1) frame = requestAnimationFrame(tick);
+    else {
+      stop();
+      play.click();
+    }
+  };
+  gather = 0;
+  draw();
+  play.textContent = "Pause";
+  frame = requestAnimationFrame(tick);
+});
+
+const listing = document.getElementById("listing");
+const gameName = document.getElementById("gameName");
+document.getElementById("back").addEventListener("click", () => listing.close());
+
+const form = document.getElementById("debug");
+
+// Your settings are saved in this browser, so they are still there after a reload.
+const SAVED = "sphere-settings";
+const settings = () => [...form.querySelectorAll("input[id], select[id]")].filter((el) => el !== slider);
+const valueOf = (el) => (el.type === "checkbox" ? "checked" : "value");
+function save() {
+  const values = Object.fromEntries(settings().map((el) => [el.id, el[valueOf(el)]]));
+  try { localStorage.setItem(SAVED, JSON.stringify(values)); } catch {} // storage can be blocked
+}
+function restore() {
+  let values = {};
+  try { values = JSON.parse(localStorage.getItem(SAVED)) || {}; } catch {}
+  if (values.count) count.value = values.count;
+  setCount(Number(count.value)); // the Card list needs its names before a saved choice can be picked
+  for (const el of settings()) if (el.id in values) el[valueOf(el)] = values[el.id];
+}
+form.addEventListener("input", save);
+form.addEventListener("input", draw);
+form.addEventListener("reset", () => {
+  stop();
+  try { localStorage.removeItem(SAVED); } catch {}
+  setTimeout(draw);
+}); // the values change just after this event
+addEventListener("resize", draw);
+restore();
+draw();
+</script>
+</body>
+</html>
