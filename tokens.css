@@ -1,0 +1,17 @@
+:root {
+  --color-primary: #B8ACF0;
+  --color-accent: #F9A8D4;
+  --color-background: #211F2E;
+  --color-surface: #2D2A3D;
+  --color-text: #ECEAF4;
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-16: 16px;
+  --space-24: 24px;
+  --radius-8: 8px;
+  --font-family: "Nunito Sans", system-ui, sans-serif;
+  --font-size-body: 16px;
+  --font-line-body: 24px;
+  --font-size-title: 24px;
+  --font-line-title: 32px;
+}

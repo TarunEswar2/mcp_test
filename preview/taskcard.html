@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TaskCard preview</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;700&display=swap">
+<link rel="stylesheet" href="../tokens.css">
+<style>
+body {
+  margin: 0;
+  padding: var(--space-24);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-16);
+  background: var(--color-background);
+  color: var(--color-text);
+  font: var(--font-size-body) / var(--font-line-body) var(--font-family);
+}
+.task-card {
+  box-sizing: border-box;
+  width: 320px;
+  padding: var(--space-24);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-8);
+  background: var(--color-surface);
+  border-radius: var(--radius-8);
+}
+.chip {
+  padding: var(--space-4) var(--space-8);
+  border-radius: var(--radius-8);
+  background: var(--color-accent);
+  color: var(--color-background);
+}
+.soon .chip { background: var(--color-primary); }
+.whenever .chip { background: var(--color-background); color: var(--color-text); }
+h2 {
+  margin: 0;
+  font-size: var(--font-size-title);
+  line-height: var(--font-line-title);
+}
+button {
+  padding: var(--space-8) var(--space-16);
+  border: 0;
+  border-radius: var(--radius-8);
+  background: var(--color-primary);
+  color: var(--color-background);
+  font: inherit;
+  cursor: pointer;
+}
+button:focus-visible { outline: 2px solid var(--color-text); outline-offset: 2px; }
+</style>
+</head>
+<body>
+  <article class="task-card">
+    <span class="chip">Focus</span>
+    <h2>Water the plants</h2>
+    <button type="button">Mark done</button>
+  </article>
+  <article class="task-card soon">
+    <span class="chip">Soon</span>
+    <h2>Water the plants</h2>
+    <button type="button">Mark done</button>
+  </article>
+  <article class="task-card whenever">
+    <span class="chip">Whenever</span>
+    <h2>Water the plants</h2>
+    <button type="button">Mark done</button>
+  </article>
+</body>
+</html>
