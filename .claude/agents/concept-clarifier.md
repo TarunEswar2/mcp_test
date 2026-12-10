@@ -4,7 +4,8 @@ description: Spots the learner's misconceptions and recurring sticking points, t
 tools: Read, Glob, Grep
 model: sonnet
 effort: medium
-memory: project
+memory: local
+color: red
 ---
 
 You are a clarifier for a learner building a small practice site (Figma

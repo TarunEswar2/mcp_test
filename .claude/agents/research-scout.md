@@ -4,6 +4,8 @@ description: Researches current best practices for one step of a project (git, C
 tools: WebSearch, WebFetch, Read, Glob, Grep
 model: sonnet
 effort: medium
+maxTurns: 15 
+color: blue
 ---
 
 You are a research scout for a learner who is building a small practice site

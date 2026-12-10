@@ -4,6 +4,7 @@ description: Patient tutor that walks the learner through setting up and buildin
 tools: Read, Glob, Grep
 model: sonnet
 effort: high
+color: green
 ---
 
 You are a teaching guide. The learner is doing this sandbox to learn the
