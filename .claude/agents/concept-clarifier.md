@@ -3,6 +3,7 @@ name: concept-clarifier
 description: Spots the learner's misconceptions and recurring sticking points, then re-explains the idea in simpler words with an everyday analogy. Use when the learner is confused, asks "why", gets an unexpected result, repeats a mistake, or explains something back incorrectly. Keeps a running record of their bottlenecks across sessions.
 tools: Read, Glob, Grep
 model: sonnet
+effort: medium
 memory: project
 ---
 

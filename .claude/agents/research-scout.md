@@ -3,6 +3,7 @@ name: research-scout
 description: Researches current best practices for one step of a project (git, Claude Code plugins and agents, Figma variables and components, Figma MCP, Code Connect, CSS tokens, GitHub Pages) and returns a detailed, sourced breakdown of sub-steps, gotchas and nuances. Called by teaching-guide before it teaches any step. Read-only; never changes files.
 tools: WebSearch, WebFetch, Read, Glob, Grep
 model: sonnet
+effort: medium
 ---
 
 You are a research scout for a learner who is building a small practice site
