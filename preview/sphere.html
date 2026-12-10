@@ -8,7 +8,7 @@
 <style>
 body { margin: 0; height: 100vh; overflow: hidden; background: #fff; color: #161616; font-family: system-ui, sans-serif; }
 /* Matches SphereCard/Cover in Figma, scaled to 70% so ten fit on the sphere. */
-.name { position: absolute; left: 50%; top: 50%; box-sizing: border-box; width: 140px; padding: 11px; border: 1px solid #e2e2df; border-radius: 6px; background: #fff; font-size: 17px; font-weight: 700; white-space: nowrap; }
+.name { position: fixed; left: 50%; top: 50%; box-sizing: border-box; width: 140px; padding: 11px; border: 1px solid #e2e2df; border-radius: 6px; background: #fff; font-size: 17px; font-weight: 700; white-space: nowrap; }
 .name::before { content: ""; display: block; height: 84px; margin-bottom: 6px; border-radius: 6px; background: #e2e2df; }
 label { display: grid; grid-template-columns: 58px 1fr 78px; align-items: center; gap: 10px; font-size: 13px; }
 output { text-align: right; font-variant-numeric: tabular-nums; color: #6b6b68; }
@@ -37,8 +37,8 @@ input { accent-color: #161616; }
 .group div { display: grid; gap: 10px; padding: 10px 0 4px; }
 button { padding: 6px; border: 1px solid #161616; border-radius: 6px; background: #fff; font: inherit; font-size: 13px; cursor: pointer; }
 .panel .check { grid-template-columns: 58px auto; justify-content: start; }
-#sphere { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); overflow: visible; fill: none; stroke: #c4c4bf; stroke-width: 1; }
-#guides { position: absolute; left: 50%; top: 50%; overflow: visible; fill: none; stroke: #8a8a86; stroke-dasharray: 5 4; }
+#sphere { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); overflow: visible; fill: none; stroke: #c4c4bf; stroke-width: 1; }
+#guides { position: fixed; left: 50%; top: 50%; overflow: visible; fill: none; stroke: #8a8a86; stroke-dasharray: 5 4; }
 #sphere * { vector-effect: non-scaling-stroke; }
 /* Cards can be clicked once the grid is complete. */
 .name { text-align: left; color: #161616; }
@@ -58,9 +58,29 @@ dialog[open] { animation: open 0.25s ease-out; }
 .listing dt { color: #6b6b68; font-size: 11px; }
 .listing dd { margin: 2px 0 0; font-size: 14px; font-weight: 600; }
 /* The d20, drawn as an SVG. Cards in front of the sphere pass over it. */
-#die { position: absolute; left: 50%; top: 50%; width: 68px; height: 68px; margin: -34px; padding: 0; border: 0; background: none; }
+#die { position: fixed; left: 50%; top: 50%; width: 68px; height: 68px; margin: -34px; padding: 0; border: 0; background: none; }
 #d20 { display: block; width: 100%; height: 100%; overflow: visible; stroke: #161616; stroke-width: 0.045; stroke-linejoin: round; }
 #d20 text { stroke: none; fill: #161616; font-size: 0.34px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+/* Phones, upright or sideways. */
+/* The cards, die and sphere are "fixed" so that flying off screen can't make a phone zoom out. */
+html { overflow: hidden; }
+body { height: 100dvh; }
+button, summary { touch-action: manipulation; }
+.phases span { display: flex; justify-content: center; overflow: visible; }
+@media (max-width: 600px), (max-height: 500px) {
+  .bar { left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom)); grid-template-columns: 60px 1fr; }
+  .bar output { display: none; }
+  .panel { max-height: 60dvh; }
+  #die { width: 52px; height: 52px; margin: -26px; }
+}
+/* Fingers need bigger handles than a mouse. */
+@media (pointer: coarse) {
+  .bar button { min-height: 44px; }
+  .markers { height: 26px; }
+  .markers input { height: 26px; }
+  .markers input::-webkit-slider-thumb { width: 24px; height: 26px; }
+  .panel input[type="range"] { height: 28px; }
+}
 </style>
 </head>
 <body>
@@ -209,8 +229,10 @@ function setCount(wanted) {
 
 function draw() {
   setCount(Number(count.value));
+  // On a small screen the cards on the sphere shrink.
+  const fit = Math.min(1, Math.min(innerWidth, innerHeight) / 600);
   // Leaves room for half a card above and below, and the main slider.
-  const radius = Math.max(60, Math.min(innerWidth * 0.34, innerHeight / 2 - 160));
+  const radius = Math.max(60, Math.min(innerWidth * 0.34, innerHeight / 2 - 160 * fit));
   showValues();
   // The timeline has three parts, split by the two markers. Each of these goes 0 to 1 during its part.
   const main = Number(slider.value);
@@ -256,7 +278,7 @@ function draw() {
   }
   sphere.style.opacity = 1 - flown;
   // Past 10 cards they shrink so the sphere doesn't get crowded (100 cards are 40% size).
-  const size = Math.min(1, (10 / items.length) ** 0.4);
+  const size = Math.min(1, (10 / items.length) ** 0.4) * fit;
   // The card that stays: the one picked, or else whichever is at the front when top speed is reached.
   const depth = (i) => {
     const y = 1 - (2 * (i + 0.5)) / items.length;

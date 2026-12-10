@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LED matrix</title>
+<!-- Everything is in this one file. Add ?test to the address to run the self-check. -->
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; height: 100vh; height: 100dvh; display: grid; grid-template-rows: auto 1fr auto; gap: 8px; padding: 10px; background: #0b0b0d; color: #e8e8ea; font: 13px system-ui, sans-serif; }
+header { display: flex; justify-content: space-between; align-items: start; gap: 8px; }
+h1 { margin: 6px 0; font-size: 15px; }
+#notice, #flash { margin: 6px 0; color: #ffb000; text-align: center; }
+p:empty { display: none; }
+#stage { min-height: 0; display: grid; place-items: center; overflow: hidden; }
+canvas { touch-action: none; cursor: crosshair; border-radius: 6px; background: #121216; }
+footer { display: grid; gap: 8px; justify-items: center; }
+.row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; }
+button, select, summary { font: inherit; color: inherit; background: #1c1c21; border: 1px solid #34343c; border-radius: 6px; padding: 7px 11px; cursor: pointer; touch-action: manipulation; }
+button:disabled, select:disabled { opacity: 0.4; cursor: default; }
+button[aria-pressed="true"] { border-color: #fff; }
+.swatch { width: 32px; height: 32px; padding: 0; border-width: 2px; border-color: transparent; }
+#count { min-width: 96px; text-align: center; font-variant-numeric: tabular-nums; }
+details { position: relative; }
+.panel { position: absolute; right: 0; top: 38px; z-index: 1; width: 290px; max-height: 60vh; overflow: auto; display: grid; gap: 10px; padding: 12px; background: #17171b; border: 1px solid #34343c; border-radius: 8px; }
+label { display: grid; grid-template-columns: 62px 1fr 72px; align-items: center; gap: 8px; }
+input[type="range"] { width: 100%; min-width: 0; accent-color: #fff; }
+output { text-align: right; font-variant-numeric: tabular-nums; color: #9a9aa3; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>LED matrix</h1>
+  <div><p id="notice" role="status"></p><p id="flash" role="status"></p></div>
+  <details>
+    <summary>Debug</summary>
+    <form class="panel" id="debug" autocomplete="off">
+      <label>Columns <input type="range" id="cols" min="8" max="64" value="32"><output></output></label>
+      <label>Rows <input type="range" id="rows" min="8" max="64" value="16"><output></output></label>
+      <label>Light size <input type="range" id="size" min="4" max="32" value="18"><output></output></label>
+      <label>Gap <input type="range" id="gap" min="0" max="8" value="2"><output></output></label>
+      <label>Dot shape <select id="shape"><option value="square">Square</option><option value="round">Round</option></select></label>
+      <label>Glow <input type="range" id="glow" min="0" max="100" value="60"><output></output></label>
+      <label>Speed <input type="range" id="fps" min="1" max="30" value="8"><output></output></label>
+      <label>Dot size <input type="range" id="dot" min="20" max="100" value="55"><output></output></label>
+      <label>Patch size <input type="range" id="patch" min="4" max="24" value="9"><output></output></label>
+      <button type="reset">Reset to default</button>
+    </form>
+  </details>
+</header>
+
+<main id="stage"><canvas id="panel" aria-label="LED panel. Click or drag to paint."></canvas></main>
+
+<footer>
+  <div class="row" id="tools"><button type="button" id="eraser" aria-pressed="false">Eraser</button><button type="button" id="clear">Clear frame</button></div>
+  <div class="row">
+    <button type="button" id="prev" aria-label="Previous frame">&larr;</button>
+    <span id="count"></span>
+    <button type="button" id="next" aria-label="Next frame">&rarr;</button>
+    <button type="button" id="add">+ Frame</button>
+    <button type="button" id="remove">Delete</button>
+    <button type="button" id="play">Play</button>
+  </div>
+  <div class="row">
+    <select id="pattern" aria-label="Pattern">
+      <option value="">Pattern: none</option>
+      <option value="wave">Wave</option>
+      <option value="ripple">Ripple</option>
+      <option value="rain">Rain</option>
+      <option value="shimmer">Shimmer</option>
+      <option value="halftone">Halftone</option>
+    </select>
+    <button type="button" id="capture" hidden>Capture as frame</button>
+    <button type="button" id="back" hidden>Back to frames</button>
+    <button type="button" id="export">Export</button>
+    <button type="button" id="import">Import</button>
+    <input type="file" id="file" accept=".json,application/json" hidden>
+  </div>
+</footer>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const MAX = 64; // frames are always stored 64 x 64; the sliders only change how much you see
+const MAX_FRAMES = 100;
+const COLOURS = ["#ff3b4e", "#ffb000", "#39ff6a", "#29e7ff", "#5b7cff", "#ffffff"]; // values 1 to 6
+const TESTING = new URLSearchParams(location.search).has("test");
+const SAVED = "led-matrix";
+const LOOK = ["size", "gap", "glow", "dot", "patch"]; // saved, but not part of an exported file
+
+const blank = () => new Array(MAX * MAX).fill(0);
+let frames = [blank()];
+let current = 0;
+let colour = 1;
+let erasing = false;
+let playing = false;
+let pattern = ""; // name of the running pattern, or "" when showing frames
+let step = 0; // how far the pattern has run
+let timer = 0;
+
+const cols = () => Number($("cols").value);
+const rows = () => Number($("rows").value);
+
+// ---------- Rules (no screen involved, so the self-check can test them) ----------
+
+// How many visible lights differ between two frames.
+function changed(a, b, w, h) {
+  let n = 0;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) if (a[y * MAX + x] !== b[y * MAX + x]) n++;
+  return n;
+}
+// Flashing safety: a step that changes more than a quarter of the lights is "flashy".
+const flashy = (a, b, w, h) => changed(a, b, w, h) > (w * h) / 4;
+// How many visible lights have each value: [off, red, amber, ...].
+const tally = (f, w, h) => {
+  const n = new Array(COLOURS.length + 1).fill(0);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) n[f[y * MAX + x]]++;
+  return n;
+};
+const reach = (fps) => Math.ceil(fps / 3); // how many steps fit in a third of a second
+// Flashy if the very next step changes a lot, or if the amount of any colour swings a lot within
+// a third of a second (a flash built from small steps). Moving shapes keep the same amounts.
+function swings(from, following, w, h) {
+  const start = tally(from, w, h);
+  return flashy(from, following[0], w, h) || following.some((f) => tally(f, w, h).some((n, v) => Math.abs(n - start[v]) > (w * h) / 4));
+}
+const anyFlashy = (list, w, h, fps) =>
+  list.length > 1 && list.some((f, i) => swings(f, Array.from({ length: reach(fps) }, (_, k) => list[(i + k + 1) % list.length]), w, h));
+
+function removeFrame(list, i) {
+  if (list.length > 1) list.splice(i, 1);
+  return Math.min(i, list.length - 1);
+}
+
+// full = true keeps all 64 x 64 (autosave); false crops to the visible grid (export).
+function serialize(list, w, h, fps, full) {
+  const crop = (f) => Array.from({ length: w * h }, (_, i) => f[Math.floor(i / w) * MAX + (i % w)]);
+  return JSON.stringify({ version: 1, cols: w, rows: h, fps, frames: full ? list : list.map(crop) });
+}
+
+// Reads a saved or exported file. Throws a readable message if anything is wrong.
+function parse(text, full) {
+  let data;
+  try { data = JSON.parse(text); } catch { throw new Error("it isn't a JSON file"); }
+  if (data?.version !== 1) throw new Error("it isn't an LED matrix file");
+  const within = (n, lo, hi) => Number.isInteger(n) && n >= lo && n <= hi;
+  if (!within(data.cols, 8, MAX) || !within(data.rows, 8, MAX)) throw new Error("the grid size must be 8 to 64");
+  if (!within(data.fps, 1, 30)) throw new Error("the speed must be 1 to 30");
+  if (!Array.isArray(data.frames) || !within(data.frames.length, 1, MAX_FRAMES)) throw new Error("it needs 1 to 100 frames");
+  const length = full ? MAX * MAX : data.cols * data.rows;
+  const list = data.frames.map((f) => {
+    if (!Array.isArray(f) || f.length !== length) throw new Error("a frame is the wrong size");
+    if (!f.every((v) => within(v, 0, COLOURS.length))) throw new Error("a frame has an unknown colour");
+    if (full) return f.slice();
+    const frame = blank();
+    f.forEach((v, i) => (frame[Math.floor(i / data.cols) * MAX + (i % data.cols)] = v));
+    return frame;
+  });
+  return { cols: data.cols, rows: data.rows, fps: data.fps, frames: list };
+}
+
+// Each pattern answers: is the light at (x, y) on at time t?
+const mod = (n, m) => ((n % m) + m) % m;
+// Brightness 0 to 1 for Shimmer: three slow waves overlap into drifting patches.
+// It moves at most 0.054 a step, so dim to bright and back takes over a second even at 30 fps.
+const shimmer = (x, y, t) =>
+  Math.max(0, Math.min(1, 0.5 + (Math.sin(x * 0.35 + t * 0.07) + Math.sin(y * 0.45 - t * 0.05) + Math.sin((x + y) * 0.22 + t * 0.04)) / 3));
+// Smooth random values from 0 to 1 that change gradually across x, y and time.
+const hash = (x, y, z) => {
+  const n = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453;
+  return n - Math.floor(n);
+};
+function noise(x, y, z) {
+  const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
+  const ease = (v) => v * v * (3 - 2 * v);
+  const mix = (a, b, k) => a + (b - a) * k;
+  const fx = ease(x - ix), fy = ease(y - iy), fz = ease(z - iz);
+  const face = (k) => mix(mix(hash(ix, iy, k), hash(ix + 1, iy, k), fx), mix(hash(ix, iy + 1, k), hash(ix + 1, iy + 1, k), fx), fy);
+  return mix(face(iz), face(iz + 1), fz);
+}
+// Brightness 0 to 1 for Halftone: blocky patches split by dark gutters.
+// It moves at most 0.07 a step, so it is too gentle to flash.
+function halftone(x, y, t, w, patch) {
+  const u = x / w;
+  if ((u >= 0.37 && u < 0.43) || (u >= 0.57 && u < 0.61) || y % 13 >= 11) return 0; // gutters
+  // Sampled in 3 x 2 blocks, which gives the patches their stepped edges.
+  const n = noise((Math.floor(x / 3) * 3) / patch, (Math.floor(y / 2) * 2) / patch, t * 0.015);
+  return Math.max(0, Math.min(1, (n - 0.42) * 3)) * (0.55 + 0.45 * hash(x, y, 0));
+}
+const PATTERNS = {
+  halftone: (x, y, t, w) => halftone(x, y, t, w, Number($("patch").value)) > 0.5,
+  shimmer: (x, y, t) => shimmer(x, y, t) > 0.5, // what "Capture as frame" keeps
+  wave: (x, y, t, w, h) => Math.abs(y - (h - 1) / 2 - Math.sin((x + t) * 0.35) * (h / 2 - 1.5)) < 1.2,
+  ripple: (x, y, t, w, h) => mod(Math.hypot(x - (w - 1) / 2, y - (h - 1) / 2) - t, 9) < 1,
+  rain: (x, y, t) => mod(t + ((x * 7919) % 97) - y, 14) < 3,
+};
+function patternFrame(name, t) {
+  const frame = blank();
+  for (let y = 0; y < rows(); y++)
+    for (let x = 0; x < cols(); x++) if (PATTERNS[name](x, y, t, cols(), rows())) frame[y * MAX + x] = colour;
+  return frame;
+}
+
+// ---------- Drawing ----------
+
+const canvas = $("panel");
+const ctx = canvas.getContext("2d");
+let cell = 20; // size of one light plus its gap, in screen pixels
+let stamps = []; // one pre-drawn light per colour: much faster than adding glow to every light
+
+function layout() {
+  const gap = Number($("gap").value);
+  const box = $("stage").getBoundingClientRect();
+  cell = Math.max(2, Math.min(Number($("size").value) + gap, (box.width - 16) / cols(), (box.height - 16) / rows()));
+  const light = Math.max(1, cell - Math.min(gap, cell / 2));
+  const dpr = devicePixelRatio || 1;
+  const w = cell * cols() + 16, h = cell * rows() + 16;
+  canvas.width = w * dpr;
+  canvas.height = h * dpr;
+  canvas.style.width = `${w}px`;
+  canvas.style.height = `${h}px`;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const blur = (Number($("glow").value) / 100) * cell;
+  stamps = ["#222229", ...COLOURS].map((fill, value) => {
+    const stamp = document.createElement("canvas");
+    const size = light + blur * 4;
+    stamp.width = stamp.height = Math.ceil(size * dpr);
+    const s = stamp.getContext("2d");
+    s.scale(dpr, dpr);
+    s.fillStyle = fill;
+    if (value && blur) {
+      s.shadowColor = fill;
+      s.shadowBlur = blur * 1.6 * dpr;
+    }
+    if ($("shape").value === "round") {
+      s.beginPath();
+      s.arc(blur * 2 + light / 2, blur * 2 + light / 2, light / 2, 0, Math.PI * 2);
+      s.fill();
+    } else s.fillRect(blur * 2, blur * 2, light, light);
+    return { image: stamp, size, offset: blur * 2 };
+  });
+  draw();
+}
+
+let shown = blank(); // what is on screen now
+function draw() {
+  shown = pattern ? patternFrame(pattern, step) : frames[current];
+  ctx.clearRect(0, 0, parseFloat(canvas.style.width), parseFloat(canvas.style.height));
+  canvas.style.background = pattern === "halftone" ? "#000" : "";
+  if (pattern === "shimmer") return drawShimmer();
+  if (pattern === "halftone") return drawHalftone();
+  // Unlit first, so no unlit square covers a neighbour's glow.
+  for (const lit of [false, true])
+    for (let y = 0; y < rows(); y++)
+      for (let x = 0; x < cols(); x++) {
+        const value = shown[y * MAX + x];
+        if (Boolean(value) !== lit) continue;
+        const { image, size, offset } = stamps[value];
+        ctx.drawImage(image, 8 + x * cell - offset, 8 + y * cell - offset, size, size);
+      }
+}
+
+// Each light's size and strength follow its brightness.
+function drawShimmer() {
+  const { image, size, offset } = stamps[colour];
+  for (let y = 0; y < rows(); y++)
+    for (let x = 0; x < cols(); x++) {
+      const level = shimmer(x, y, step);
+      if (level < 0.05) continue;
+      const d = size * (0.25 + 0.75 * level);
+      ctx.globalAlpha = level;
+      ctx.drawImage(image, 8 + x * cell - offset + (size - d) / 2, 8 + y * cell - offset + (size - d) / 2, d, d);
+    }
+  ctx.globalAlpha = 1;
+}
+
+// Plain dots on black: no glow, and nothing where a light is off.
+function drawHalftone() {
+  const biggest = (cell * Number($("dot").value)) / 100;
+  const patch = Number($("patch").value);
+  ctx.fillStyle = COLOURS[colour - 1];
+  for (let y = 0; y < rows(); y++)
+    for (let x = 0; x < cols(); x++) {
+      const level = halftone(x, y, step, cols(), patch);
+      if (level < 0.06) continue;
+      ctx.globalAlpha = 0.35 + 0.65 * level;
+      ctx.beginPath();
+      ctx.arc(8 + (x + 0.5) * cell, 8 + (y + 0.5) * cell, (biggest * (0.2 + 0.8 * level)) / 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  ctx.globalAlpha = 1;
+}
+
+function showControls() {
+  const busy = Boolean(pattern);
+  $("count").textContent = `Frame ${current + 1} / ${frames.length}`;
+  $("play").textContent = playing ? "Pause" : "Play";
+  for (const id of ["prev", "next", "play"]) $(id).disabled = busy || frames.length < 2;
+  $("add").disabled = busy || frames.length >= MAX_FRAMES;
+  $("remove").disabled = busy || frames.length < 2;
+  $("clear").disabled = busy;
+  $("eraser").disabled = busy;
+  $("capture").hidden = $("back").hidden = !busy;
+  $("capture").disabled = frames.length >= MAX_FRAMES;
+  for (const input of document.querySelectorAll("#debug input")) {
+    const unit = { size: "px", gap: "px", glow: "%", fps: " fps", dot: "%" }[input.id] || "";
+    input.nextElementSibling.textContent = `${input.value} / ${input.max}${unit}`;
+  }
+}
+
+function say(message) {
+  $("notice").textContent = message;
+}
+const FLASH_MESSAGE = "Slowed to 3 a second: fast flashing can trigger seizures.";
+
+// ---------- Playing ----------
+
+function stop() {
+  if (stroke) {
+    stroke = null;
+    save();
+  }
+  clearTimeout(timer);
+  playing = false;
+  $("flash").textContent = "";
+}
+
+// Shows the next frame or pattern step after a delay, slower if it would flash.
+// `known` carries the answer for frames from one step to the next, so it is worked out once.
+function tick(known) {
+  clearTimeout(timer);
+  const fps = Number($("fps").value);
+  let slow = known;
+  if (pattern === "shimmer" || pattern === "halftone") slow = false; // changes too gently to flash
+  else if (pattern) slow = swings(shown, Array.from({ length: reach(fps) }, (_, k) => patternFrame(pattern, step + k + 1)), cols(), rows());
+  else slow ??= anyFlashy(frames, cols(), rows(), fps);
+  // A pattern is rechecked every step, so its warning stays up rather than blinking.
+  if (slow && fps > 3) $("flash").textContent = FLASH_MESSAGE;
+  else if (!pattern || fps <= 3) $("flash").textContent = "";
+  timer = setTimeout(() => {
+    if (pattern) step++;
+    else current = (current + 1) % frames.length;
+    draw();
+    showControls();
+    tick(pattern ? undefined : slow);
+  }, 1000 / (slow ? Math.min(fps, 3) : fps));
+}
+
+function refresh() {
+  draw();
+  showControls();
+  if (playing || pattern) tick();
+}
+
+// ---------- Saving ----------
+
+let badSave = false; // the stored work couldn't be read, so settings changes must not replace it
+
+function save() {
+  if (TESTING) return;
+  badSave = false;
+  try {
+    const data = JSON.parse(serialize(frames, cols(), rows(), Number($("fps").value), true));
+    for (const id of LOOK) data[id] = Number($(id).value);
+    data.shape = $("shape").value;
+    localStorage.setItem(SAVED, JSON.stringify(data));
+  } catch {
+    say("Not saved: this preview blocks saving. Use Export to keep your work.");
+  }
+}
+
+function load(work) {
+  frames = work.frames;
+  current = 0;
+  $("cols").value = work.cols;
+  $("rows").value = work.rows;
+  $("fps").value = work.fps;
+}
+
+function restore() {
+  if (TESTING) return;
+  let text;
+  try { text = localStorage.getItem(SAVED); } catch {
+    return say("This preview blocks saving. Use Export to keep your work.");
+  }
+  if (!text) return;
+  try {
+    load(parse(text, true));
+    const look = JSON.parse(text);
+    for (const id of LOOK) if (Number.isFinite(look[id])) $(id).value = look[id];
+    if (look.shape === "round") $("shape").value = "round";
+  } catch (error) {
+    badSave = true;
+    say(`Couldn't open your saved work (${error.message}). It stays saved until you change something.`);
+  }
+}
+
+// ---------- Painting ----------
+
+let stroke = null; // { value, x, y } while a finger or mouse button is down
+
+function lightAt(event) {
+  const box = canvas.getBoundingClientRect();
+  const x = Math.floor((event.clientX - box.left - 8) / cell);
+  const y = Math.floor((event.clientY - box.top - 8) / cell);
+  return { x: Math.max(0, Math.min(cols() - 1, x)), y: Math.max(0, Math.min(rows() - 1, y)) };
+}
+
+// Paints every light on the straight line between two points, so fast drags leave no gaps.
+function paintLine(from, to) {
+  const steps = Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y), 1);
+  for (let i = 0; i <= steps; i++) {
+    const x = Math.round(from.x + ((to.x - from.x) * i) / steps);
+    const y = Math.round(from.y + ((to.y - from.y) * i) / steps);
+    frames[current][y * MAX + x] = stroke.value;
+  }
+}
+
+canvas.addEventListener("pointerdown", (event) => {
+  if (stroke || pattern || event.button !== 0) return;
+  if (playing) {
+    stop();
+    showControls();
+  }
+  try { canvas.setPointerCapture(event.pointerId); } catch {} // fails only for made-up events
+  const at = lightAt(event);
+  // Starting on a light that already has this colour means "erase".
+  const value = erasing || frames[current][at.y * MAX + at.x] === colour ? 0 : colour;
+  stroke = { id: event.pointerId, value, ...at };
+  paintLine(at, at);
+  draw();
+});
+canvas.addEventListener("pointermove", (event) => {
+  if (!stroke || event.pointerId !== stroke.id || playing || pattern) return;
+  const at = lightAt(event);
+  paintLine(stroke, at);
+  Object.assign(stroke, at);
+  draw();
+});
+for (const type of ["pointerup", "pointercancel"])
+  canvas.addEventListener(type, (event) => {
+    if (!stroke || event.pointerId !== stroke.id) return;
+    stroke = null;
+    save();
+  });
+
+// ---------- Buttons ----------
+
+COLOURS.forEach((hex, i) => {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "swatch";
+  button.style.background = hex;
+  button.setAttribute("aria-label", ["Red", "Amber", "Green", "Cyan", "Blue", "White"][i]);
+  button.setAttribute("aria-pressed", i === 0);
+  button.addEventListener("click", () => {
+    colour = i + 1;
+    erasing = false;
+    for (const other of document.querySelectorAll(".swatch, #eraser")) other.setAttribute("aria-pressed", other === button);
+    draw();
+  });
+  $("tools").insertBefore(button, $("eraser"));
+});
+$("eraser").addEventListener("click", () => {
+  erasing = true;
+  for (const other of document.querySelectorAll(".swatch, #eraser")) other.setAttribute("aria-pressed", other.id === "eraser");
+});
+
+function edit(change) {
+  stop();
+  change();
+  save();
+  refresh();
+}
+$("clear").addEventListener("click", () => edit(() => (frames[current] = blank())));
+$("add").addEventListener("click", () => edit(() => frames.splice(++current, 0, frames[current - 1].slice())));
+$("remove").addEventListener("click", () => edit(() => (current = removeFrame(frames, current))));
+$("prev").addEventListener("click", () => { stop(); current = (current - 1 + frames.length) % frames.length; refresh(); });
+$("next").addEventListener("click", () => { stop(); current = (current + 1) % frames.length; refresh(); });
+// Holding Enter would otherwise step through frames fast enough to strobe.
+for (const id of ["prev", "next", "remove"]) $(id).addEventListener("keydown", (event) => event.repeat && event.preventDefault());
+$("play").addEventListener("click", () => {
+  if (playing) stop();
+  else playing = true;
+  refresh();
+});
+
+$("pattern").addEventListener("change", () => {
+  stop();
+  pattern = $("pattern").value;
+  step = 0;
+  say("");
+  refresh();
+});
+$("back").addEventListener("click", () => {
+  $("pattern").value = "";
+  $("pattern").dispatchEvent(new Event("change"));
+});
+$("capture").addEventListener("click", () => {
+  frames.splice(++current, 0, shown.slice());
+  showControls();
+  say(`Captured as frame ${current + 1}.`);
+  save(); // after the message, so "Not saved" wins
+});
+
+$("export").addEventListener("click", () => {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([serialize(frames, cols(), rows(), Number($("fps").value), false)], { type: "application/json" }));
+  link.download = "led-pattern.json";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+});
+function importText(text) {
+  try {
+    const work = parse(text, false);
+    stop();
+    $("pattern").value = pattern = "";
+    load(work);
+    say("Imported.");
+    save();
+    layout();
+    showControls();
+  } catch (error) {
+    say(`Couldn't import: ${error.message}.`);
+  }
+}
+$("import").addEventListener("click", () => $("file").click());
+$("file").addEventListener("change", async () => {
+  const file = $("file").files[0];
+  try {
+    if (file) importText(await file.text());
+  } catch {
+    say("Couldn't import: the file couldn't be read.");
+  } finally {
+    $("file").value = ""; // so the same file can be chosen again
+  }
+});
+
+$("debug").addEventListener("input", () => {
+  layout();
+  showControls();
+  if (!badSave) save();
+  if (playing || pattern) tick();
+});
+$("debug").addEventListener("reset", () =>
+  setTimeout(() => $("debug").dispatchEvent(new Event("input"))) // values change just after this event
+);
+new ResizeObserver(layout).observe($("stage"));
+
+// ---------- Self-check (open with ?test) ----------
+
+function selfCheck() {
+  const failures = [];
+  const check = (name, ok) => ok || failures.push(name);
+  const rejects = (name, change) => {
+    const data = JSON.parse(serialize([blank()], 8, 8, 8, false));
+    change(data);
+    try { parse(JSON.stringify(data), false); failures.push(`accepted ${name}`); } catch {}
+  };
+  const a = blank();
+  a[0] = 1;
+  a[20 * MAX + 40] = 3; // outside an 8 x 8 window
+  const small = parse(serialize([a], 8, 8, 8, false), false).frames[0];
+  check("export keeps top-left lights", small[0] === 1);
+  const saved = parse(serialize([a], 8, 8, 8, true), true).frames[0];
+  check("shrinking keeps hidden lights", saved[20 * MAX + 40] === 3);
+  const again = parse(serialize([a], 64, 64, 8, false), false).frames[0];
+  check("export then import is identical", again.join() === a.join());
+  rejects("not version 1", (d) => (d.version = 2));
+  // The frame is resized to match, so only the size rule can reject it.
+  const sized = (w, h) => (d) => Object.assign(d, { cols: w, rows: h, frames: [new Array(Math.round(w * h)).fill(0)] });
+  rejects("grid too small", sized(4, 8));
+  rejects("grid too big", sized(8, 65));
+  rejects("bad speed", (d) => (d.fps = 0));
+  rejects("no frames", (d) => (d.frames = []));
+  rejects("101 frames", (d) => (d.frames = new Array(101).fill(d.frames[0])));
+  rejects("short frame", (d) => d.frames[0].pop());
+  rejects("unknown colour", (d) => (d.frames[0][0] = 7));
+  try { parse("not json", false); failures.push("accepted non-JSON"); } catch {}
+  const one = [blank()];
+  removeFrame(one, 0);
+  check("delete never leaves zero frames", one.length === 1);
+  const fill = (v) => blank().fill(v);
+  const dot = blank();
+  dot[0] = 1;
+  check("all on / all off is flashy", anyFlashy([fill(0), fill(1)], 32, 16, 8));
+  check("colour to colour is flashy", anyFlashy([fill(1), fill(2)], 32, 16, 8));
+  check("one light is not flashy", !anyFlashy([blank(), dot], 32, 16, 8));
+  const bar = (n) => blank().map((_, i) => (Math.floor(i / MAX) < n ? 1 : 0)); // top n rows lit
+  check("exactly a quarter is not flashy", !anyFlashy([bar(0), bar(4)], 32, 16, 3));
+  check("last-to-first is checked", anyFlashy([bar(0), bar(4), bar(8)], 32, 16, 3));
+  const ramp = [0, 4, 8, 12, 16, 12, 8, 4].map(bar);
+  check("a fast slow-ramp is flashy", anyFlashy(ramp, 32, 16, 30));
+  check("the same ramp played slowly is not", !anyFlashy(ramp, 32, 16, 3));
+  const swap = [0, 4, 8, 12, 16, 12, 8, 4].map((n) => bar(n).map((v) => (v ? 6 : 1)));
+  check("a gradual colour swap is flashy", anyFlashy(swap, 32, 16, 30));
+  const b = blank();
+  b[15 * MAX + 31] = 2;
+  b[MAX] = 3;
+  const wide = serialize([b], 32, 16, 8, false);
+  check("export crops row by row", JSON.parse(wide).frames[0][15 * 32 + 31] === 2);
+  const back = parse(wide, false).frames[0];
+  check("import places row by row", back[15 * MAX + 31] === 2 && back[MAX] === 3);
+  rejects("fractional width", sized(8.5, 8));
+  rejects("width 65", sized(65, 8));
+  rejects("height 4", sized(8, 4));
+  rejects("speed 31", (d) => (d.fps = 31));
+  rejects("fractional speed", (d) => (d.fps = 1.5));
+  rejects("colour -1", (d) => (d.frames[0][0] = -1));
+  rejects("fractional colour", (d) => (d.frames[0][0] = 1.5));
+  try { parse(serialize([blank().slice(1)], 8, 8, 8, true), true); failures.push("accepted a short autosave frame"); } catch {}
+  const before = frames, contents = frames.join();
+  importText("x");
+  check("a bad import changes nothing", frames === before && frames.join() === contents);
+  let steady = true;
+  for (let t = 0; t < 300; t++)
+    for (let x = 0; x < 64; x += 7) {
+      const now = shimmer(x, x % 16, t), then = shimmer(x, x % 16, t + 1);
+      if (now < 0 || now > 1 || Math.abs(then - now) > 0.054) steady = false;
+    }
+  check("shimmer stays gentle", steady);
+  let calm = true;
+  for (let t = 0; t < 600; t++)
+    for (let x = 0; x < 36; x += 5) {
+      const now = halftone(x, (x * 3) % 64, t, 36, 9), then = halftone(x, (x * 3) % 64, t + 1, 36, 9);
+      if (now < 0 || now > 1 || Math.abs(then - now) > 0.07) calm = false;
+    }
+  check("halftone stays gentle", calm);
+  const result = failures.length ? `Self-check FAILED: ${failures.join(", ")}` : "Self-check passed";
+  console[failures.length ? "error" : "log"](result);
+  say(result);
+}
+
+restore();
+layout();
+showControls();
+if (TESTING) selfCheck();
+</script>
+</body>
+</html>

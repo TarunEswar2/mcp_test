@@ -1,162 +1,172 @@
-# Checklist: GameCard and card picker
+# Checklist: LED matrix debug tool
 
 ## Task
 
-A `GameCard` component (cover, title, genre chip, "View details") added to the
-existing todo design system, and an animated card picker that uses it. Plain
-HTML, CSS and JavaScript, no libraries, for GitHub Pages. Reuse
-[tokens.css](tokens.css). Sliders tune duration, easing, stagger and number of
-cards.
-
-Decided: a tilted ring (not a true sphere) and a flat spinning d20 (not 3D)
-([options compared](egm_lite_alternatives.md)). The d20 is decoration only.
+A screen-only tool for making a grid of small square "LED" lights show shapes,
+moving patterns and blinking sequences, with a debug panel to tune the look.
+Approach chosen from [egm_lite_alternatives.md](egm_lite_alternatives.md):
+canvas drawing; hand-painted frames plus built-in patterns; screen only.
 
 ## Review baseline
 
-Starting commit `fae982f`. Already changed before the build, and not part of it:
-`PROGRESS.md`, `egm_lite_alternatives.md`, `egm_lite_checklist.md`,
-`.claude/skills/sync-tokens/`.
+Starting commit `a201958`. Already modified before this task and not part of it:
+`PROGRESS.md`, `preview/sphere.html`. The only code target, `preview/led.html`,
+did not exist.
 
-## Flow
+## Constraints
 
-| State | Action | Next state | Esc / tap outside |
-| --- | --- | --- | --- |
-| `start`: one card in front, the rest behind it | tap it | `ring` | nothing |
-| `ring`: cards on a tilted oval, d20 rolls in the middle | tap a card | `details` | `start` |
-| `details`: card on the right, bigger details panel on its left | tap the card | `grid` (card passes through the centre, then all line up) | `ring` |
-| `grid`: all cards in neat rows | tap a card | `game` | `start` |
-| `game`: placeholder screen with cover, title, Close | Close | `start` | Esc: `start` |
+- One new self-contained file, `preview/led.html`: plain HTML, CSS and
+  JavaScript, no libraries, no linked files.
+- No other page is changed.
 
-- **Inside** (not "outside"): the controls always; the cards in `ring` and
-  `grid`; the selected card and the details panel in `details`. The d20 and
-  empty space are outside. In `details`, unselected cards are hidden and not
-  focusable.
-- The front card in `start` is the last one chosen (the first game on page load).
+## Data model
 
-## Changes
+- Visible grid: `cols` x `rows`, default 32 x 16, each 8 to 64.
+- Frames are always stored at 64 x 64; `cols` and `rows` are a window onto the
+  top left. Resizing never erases anything.
+- Each light is an integer 0 (off) to 6 (palette colour).
+- A sequence is 1 to 100 frames.
+- Exported file:
+  `{"version":1,"cols":32,"rows":16,"fps":8,"frames":[[0,1,...]]}`, each frame
+  cropped to `cols * rows`. Look settings (size, gap, glow) are not exported.
 
-Build in this order; each stage should work before the next starts.
+## Stage 1: lights you can paint and play
 
-### Shared styles
+- [x] **Draw the panel** on a canvas: dark background, square lights with a
+  gap, unlit lights faintly visible, lit lights with a glow. Sharp on
+  high-resolution screens; lights shrink to fit the window, down to a 375 px
+  phone.
+- [x] **Paint** by click or drag. The first light touched decides whether the
+  stroke paints or erases. Fast drags leave no gaps. `touch-action: none`,
+  pointer capture, stroke ends on `pointercancel`. Buttons: colour, eraser,
+  clear frame.
+- [x] **Frames**: add (copies the current frame, inserted after it), delete
+  (never below 1), previous, next, "frame 3 / 8". Add disabled at 100.
+- [x] **Play and pause** frames in a loop at 1 to 30 frames per second.
+  Painting while playing pauses first.
+- [x] **Flash limit**: a step is flashy if more than a quarter of the visible
+  lights change value (including colour to colour). If any adjacent pair of
+  frames is flashy, including last to first, cap at 3 fps and say why.
 
-- [x] **Create `components.css`:** move the component rules (card, `.chip`,
-  `h2`, `button`, focus outline) from
-  [taskcard.html](preview/taskcard.html:20) so both pages share them. The `body`
-  rule stays in the page.
-- [x] **Edit [taskcard.html](preview/taskcard.html:9):** link
-  `../components.css` and remove the moved rules. It must look the same.
-- [x] **Edit [tokens.css](tokens.css):** add `--motion-duration: 500ms`,
-  `--motion-stagger: 60ms`, `--motion-easing: cubic-bezier(.2,.8,.2,1)`.
+## Stage 2: patterns, tuning and saving
 
-### Figma
+- [x] **Built-in patterns**: wave, ripple, rain, advancing one step per tick at
+  the chosen speed. A flashy step waits at least 1/3 s. While a pattern shows,
+  painting, frame buttons and Play are disabled. "Capture as frame" inserts
+  after the current frame (disabled at 100). "Back to frames" returns.
+- [x] **Debug panel** (collapsible), each value shown as current / max:
+  columns 8-64 (default 32), rows 8-64 (16), light size 4-32 px (18, a maximum
+  that shrinks to fit), gap 0-8 px (2), glow 0-100% (60), speed 1-30 fps (8).
+  "Reset to default" restores these and never deletes frames.
+- [x] **Save and load**: autosave to `localStorage` in `try/catch`, with a
+  "not saved" notice when storage is blocked. "Export" downloads JSON;
+  "Import" reads it back.
+- [x] **Validation**: import and autosave restore use the same validator. It
+  rejects non-JSON, wrong version, sizes or fps out of range or not integers,
+  0 or more than 100 frames, wrong frame length, values outside 0-6. A bad
+  import changes nothing. A bad autosave starts blank, shows a notice, and is
+  not overwritten until the user edits.
+- [x] **Self-check**: `led.html?test` (saving and restoring switched off) runs
+  asserts and reports pass or fail: shrink and grow keeps lights; export then
+  import gives the same lights; each invalid case is rejected; delete never
+  leaves 0 frames; flash limit triggers on all-on / all-off, on colour A /
+  colour B, and on the last-to-first pair, and not on a one-light change.
 
-- [ ] **Add `GameCard` to the
-  [existing Figma file](https://www.figma.com/design/JJJptMX329QRmuoWk1SYrb/TodoDesignSystem):**
-  cover (placeholder fill), title (text property), genre chip (variant: Puzzle,
-  Action, Strategy), "View details" using the existing `Button`. Existing
-  variables only. Publish the library. *(Component built, node 11:26; publishing is still to do by hand.)*
+## Tests to run
 
-### GameCard in code
+Local server: `node serve.js <project>` (session script, 127.0.0.1:8765).
 
-- [x] **Add `.game-card` to `components.css`:** same parts and genre variants as
-  Figma, token values only. Chip colours in both: Puzzle `--color-primary`,
-  Action `--color-accent`, Strategy `--color-background` with `--color-text`.
-  Card 160px wide, 110px below 700px.
+- [x] `?test` passes with no console errors.
+- [x] Paint with a fast drag (no gaps), erase stroke, add frames, play, pause.
+- [x] Flash message appears for a blinking pair.
+- [x] Each pattern runs; capture adds a frame; controls disabled meanwhile.
+- [x] Reload keeps the sequence; a corrupted autosave shows the notice.
+- [x] Export and Import through the buttons' own code paths.
+- [x] Screenshots at desktop and 375 px wide.
+- [x] Time 60 draws at 64 x 64, all lit, glow on: under 16 ms each.
+  Measured 10.4 ms per draw on this PC; lights are stamped from one
+  pre-drawn image per colour.
 
-### Picker (new file `preview/animate.html`)
+## Round 2: diff review fixes
 
-- [x] **Game data:** an array in the page of 12 made-up games: title, genre, age
-  recommendation, designer, number of players, subject. Covers are CSS colour
-  fills, no image files.
-- [x] **States:** one `state` variable, driven by a table of
-  `{state: {tap, back}}` matching the flow table, with a `console.assert` on load
-  that every non-null target is a state in the table. Positions come from CSS
-  variables set per card; `transition` uses the motion tokens, with stagger as
-  `card index × --motion-stagger`.
-- [x] **Ring:** cards on an oval whose radii are half the stage size minus half a
-  card, so nothing leaves the screen. Cards further back are smaller (scale down
-  to 0.7), dimmer and lower in stacking order. Every card keeps at least
-  44 × 44px uncovered.
-- [x] **Centre, then line up:** `state` becomes `grid` at once, the chosen card
-  moves to the centre, and a timer of one duration starts the line-up. Any later
-  state change cancels the timer. A tap during it acts as a `grid` tap.
-- [x] **d20:** inline SVG in the theme colours, spinning while in `ring`.
-  Hidden from screen readers, and does not block taps.
-- [x] **Details:** panel with all six fields, left of the card; below the card
-  on screens narrower than 700px.
-- [x] **Grid and game view:** rows that wrap and scroll; placeholder game view.
-- [x] **Sliders:** duration 100 to 1500ms, stagger 0 to 200ms, cards 3 to 12
-  (default 6), and an easing menu: smooth `cubic-bezier(.2,.8,.2,1)` (default),
-  `linear`, `ease-in-out`, bouncy `cubic-bezier(.34,1.56,.64,1)`. Each shows its
-  value. Changing the card count returns to `start`.
-- [x] **Keyboard:** each card's button is reachable by Tab and does what a tap
-  does; cards hidden behind the front one are not focusable. After a card tap,
-  Esc, outside tap or Close, focus moves to the new view. Changes made with the
-  controls leave focus on the control.
-- [x] **Reduced motion:** under `prefers-reduced-motion: reduce`, no d20 spin,
-  no stagger, near-instant moves, whatever the sliders say: override on the
-  cards' `transition` rule inside the media query, not by redefining the
-  variables.
-- [x] **Fast taps:** input during an animation applies to the new state, with no
-  stuck or half-placed cards. Do not rely on `transitionend` to change state.
+All in [preview/led.html](preview/led.html).
 
-## How to test
+- [x] **Flash limit across several steps**: a step is flashy if the next
+  frame changes more than a quarter of the lights, or if the number of lit
+  lights swings by more than a quarter within `ceil(fps / 3)` steps, wrapping
+  around. Counting lit lights (changed during build from comparing each light)
+  catches gradual flashes without slowing moving shapes. Same rule for
+  patterns, except Shimmer. Known gap: light moving gradually from one large
+  area to another is not caught.
+- [x] **Honest wrap-around test** ([L483](preview/led.html:483)): a sequence
+  where only last-to-first is flashy; exactly a quarter is not flashy; a slow
+  ramp (0, 25, 50, 75, 100% and back) at 30 fps is flashy.
+- [x] **One finger at a time** ([L321-347](preview/led.html:321)): the stroke
+  remembers its pointer, other pointers are ignored, and nothing is painted
+  while playing or showing a pattern.
+- [x] **Keep a damaged autosave** ([L435](preview/led.html:435)): after a
+  failed restore, sliders and Reset don't save; drawing, frame buttons, capture
+  and import do.
+- [x] **No key-repeat strobing** ([L380](preview/led.html:380)): ignore held
+  Enter on Previous and Next.
+- [x] **Separate flash warning** ([L246](preview/led.html:246),
+  [L402](preview/led.html:402)): its own line, so it never hides "Not saved",
+  import errors or "Captured".
+- [x] **Unreadable file** ([L429](preview/led.html:429)): show a message and
+  allow choosing the same file again.
+- [x] **Wider self-check** ([L451](preview/led.html:451)): crop positions on a
+  non-square grid; non-integer and out-of-range values; wrong frame length in an
+  autosave; a bad import changes nothing.
+- [x] **Clear the whole canvas** when zoomed out ([L197](preview/led.html:197)).
+- [x] **Delete the redundant `clearTimeout`** ([L390](preview/led.html:390)).
 
-Open the pages by double-clicking them.
+## Round 2: dotted look
 
-1. `taskcard.html` looks the same as before the style move.
-2. Walk every row of the flow table, including each Esc and outside tap.
-3. Do the same using only the keyboard, including moving the card-count slider
-   several steps with the arrow keys.
-4. At 3, 6 and 12 cards, on desktop and at 360px wide, every card in the ring
-   can be tapped.
-5. In DevTools device mode at 360px wide: no sideways scroll, details sit below.
-6. Tap rapidly through several states: nothing gets stuck. Press Esc during the
-   centre step: no card moves afterwards.
-7. Turn on reduced motion (DevTools > Rendering), then move the sliders: still
-   no spin or stagger.
-8. On page load the console shows no errors or failed asserts.
+From the user's reference, a Pinterest video titled "Randomly glowing dots":
+white dots on black, glowing in soft drifting patches. Only partly visible
+behind a login popup.
 
-## Risks and assumptions
+- [x] **Dot shape** in the Debug panel: Square (default) or Round. Applies to
+  frames and patterns, is saved with the look settings, is not exported, and
+  Reset restores Square.
+- [x] **Shimmer pattern**: soft patches that drift; each light has a brightness
+  from 0 to 1 that sets both its size and opacity, in the current colour. A
+  light takes at least 1 second to go from dim to bright and back, even at 30
+  fps, so it cannot flash. "Capture as frame" keeps lights above half
+  brightness as on, since frames only store on or off.
+- [x] **Self-check**: shimmer brightness stays within 0 to 1 and changes by only
+  a small amount between steps.
 
-- [⚠️ UNVERIFIED] Whether Figma variables can hold duration and easing, and
-  whether the Figma MCP returns them. Until checked, motion tokens live only in
-  `tokens.css`.
-- [⏳ ACK] A 12-card ring animates smoothly on a phone. Test: after publishing,
-  or with DevTools CPU throttling, run `start` to `ring` at 12 cards.
-- The existing Code Connect link to `taskcard.html` will show HTML whose styles
-  now live in `components.css`.
+## Round 2: tests to run
 
-## Left out on purpose
+- [x] `?test` passes with no console errors.
+- [x] The slow-ramp sequence plays capped and shows the warning.
+- [x] A second simulated pointer changes nothing; a corrupted autosave survives
+  moving a slider.
+- [x] Screenshots of Round dots with Shimmer, at desktop and 375 px.
+- [x] Time Shimmer at 64 x 64: under 16 ms per draw.
 
-- True 3D sphere, 3D die, any library.
-- The d20 choosing a game.
-- A real game view, real game data or artwork.
-- Saving slider values, copying CSS out, swipe or drag.
-- Code Connect for `GameCard` (a later step).
+## Round 3: second diff review fixes
 
-## Dismissed review findings
+- [x] The flash limit counts each colour separately, so a gradual colour swap is
+  caught (this replaces "number of lit lights" above).
+- [x] Held Enter is ignored on Delete too.
+- [x] Grid-size self-checks resize the frame, so only the size rule rejects them.
+- [x] A paint stroke ends when playback or a frame button stops it.
+- [x] A pattern's flash warning stays until the pattern stops.
+- [x] Tested: `?test` passes; each fix reproduced in the browser; no console
+  errors.
 
-- "Publishing the Figma library may fail and block the code": this library, with
-  its `Button` and variables, has already been published
-  ([PROGRESS.md](PROGRESS.md), outcome 7).
-- "The Figma item is incomplete": the component is built; publishing is a manual
-  step for the user.
-- "Assumption tags are still open": motion tokens live only in CSS, and the phone
-  test is scheduled for after the page is online.
+## Not in this version
 
-## Code review fixes
+Real LED hardware, sound reaction, image or video import, GIF or video export,
+layers, undo, custom colour picker, design-token or Figma integration.
 
-- [x] Phones (below 700px) allow at most 8 cards, so the back card keeps a
-  44 × 44px uncovered area (replaces "12" for phones above).
-- [x] On phones, redraw on resize only when the width changes, so the grid does
-  not jump while scrolling.
-- [x] Stage height follows the screen height (480 to 640px); scroll to the stage
-  after each step, and to the selected card after the grid lines up.
-- [x] Game card button: reduce side padding only, matching Figma; card heights
-  adjusted to fit.
-- [x] New cards are placed without animating.
-- [x] Delete the unused `.game .cover` gradient.
+## Accepted contests
+
+- "Storage blocked in the app's file preview" needs no unverified tag: the
+  `SecurityError` was observed this session. Export is only expected to work in
+  a normal browser over the local server.
 
 ---
 

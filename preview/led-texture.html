@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Halftone</title>
+<!-- Everything is in this one file. Add ?test to the address to run the self-check. -->
+<style>
+body { margin: 0; overflow: hidden; background: #000; color: #e8e8ea; font: 13px system-ui, sans-serif; }
+canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; }
+.panel { position: fixed; top: 10px; right: 10px; }
+summary, button { font: inherit; color: inherit; background: #1c1c21; border: 1px solid #34343c; border-radius: 6px; padding: 7px 11px; cursor: pointer; }
+summary { width: max-content; margin-left: auto; }
+form { width: min(290px, calc(100vw - 46px)); max-height: 70vh; overflow: auto; margin-top: 6px; display: grid; gap: 9px; padding: 12px; background: #17171b; border: 1px solid #34343c; border-radius: 8px; }
+label { display: grid; grid-template-columns: 82px 1fr 52px; align-items: center; gap: 8px; }
+input[type="range"] { width: 100%; min-width: 0; accent-color: #fff; }
+input[type="checkbox"] { justify-self: start; width: 18px; height: 18px; accent-color: #fff; }
+output { white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; color: #9a9aa3; }
+strong { margin-top: 4px; }
+#count { color: #9a9aa3; }
+</style>
+</head>
+<body>
+<canvas id="screen" aria-label="Animated pattern of white dots"></canvas>
+<details class="panel">
+  <summary>Debug</summary>
+  <form id="debug" autocomplete="off">
+    <strong>Matrix</strong>
+    <label>Density <input type="range" id="density" min="3" max="16" value="9"><output></output></label>
+    <label>Dot size <input type="range" id="dot" min="10" max="100" value="55"><output></output></label>
+    <label>Smallest dot <input type="range" id="smallest" min="0" max="100" value="20"><output></output></label>
+    <label>Round dots <input type="checkbox" id="round" checked></label>
+    <label>Fade dim dots <input type="checkbox" id="fade" checked></label>
+    <label>Unlit dots <input type="checkbox" id="unlit"></label>
+    <strong>Texture</strong>
+    <label>Patch size <input type="range" id="patch" min="3" max="48" value="9"><output></output></label>
+    <label>Coverage <input type="range" id="coverage" min="10" max="90" value="55"><output></output></label>
+    <label>Contrast <input type="range" id="contrast" min="1" max="6" step="0.5" value="3"><output></output></label>
+    <label>Grain <input type="range" id="grain" min="0" max="100" value="45"><output></output></label>
+    <label>Blockiness <input type="range" id="blocky" min="1" max="8" value="3"><output></output></label>
+    <strong>Motion</strong>
+    <label>Speed <input type="range" id="fps" min="0" max="30" value="8"><output></output></label>
+    <button type="reset">Reset to default</button>
+    <span id="count"></span>
+  </form>
+</details>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const inputs = [...document.querySelectorAll("#debug input")];
+const SAVED = "halftone";
+const UNITS = { dot: "%", smallest: "%", coverage: "%", grain: "%" };
+
+// Smooth random values from 0 to 1 that change gradually across x, y and time.
+const hash = (x, y, z) => {
+  const n = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453;
+  return n - Math.floor(n);
+};
+function noise(x, y, z) {
+  const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
+  const ease = (v) => v * v * (3 - 2 * v);
+  const mix = (a, b, k) => a + (b - a) * k;
+  const fx = ease(x - ix), fy = ease(y - iy), fz = ease(z - iz);
+  const face = (k) => mix(mix(hash(ix, iy, k), hash(ix + 1, iy, k), fx), mix(hash(ix, iy + 1, k), hash(ix + 1, iy + 1, k), fx), fy);
+  return mix(face(iz), face(iz + 1), fz);
+}
+
+// Brightness 0 to 1 of the dot at (x, y). With contrast at its maximum of 6 it moves at most
+// 0.14 a time step, so a full dim-bright-dim swing takes about half a second at top speed:
+// under the 3 flashes a second that can trigger seizures.
+function brightness(x, y, t, s) {
+  // Sampling in small blocks gives the patches stepped edges.
+  const tall = Math.max(1, Math.round((s.blocky * 2) / 3));
+  const n = noise((Math.floor(x / s.blocky) * s.blocky) / s.patch, (Math.floor(y / tall) * tall) / s.patch, t * 0.015);
+  const level = Math.max(0, Math.min(1, (n - (0.97 - s.coverage / 100)) * s.contrast));
+  const grain = s.grain / 100;
+  return level * (1 - grain + grain * hash(x, y, 0));
+}
+
+const settings = () => Object.fromEntries(inputs.map((i) => [i.id, i.type === "checkbox" ? i.checked : Number(i.value)]));
+
+const canvas = $("screen");
+const ctx = canvas.getContext("2d");
+let s = settings();
+let time = 40;
+
+function draw() {
+  const w = canvas.clientWidth, h = canvas.clientHeight, dpr = devicePixelRatio || 1;
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  // The screen decides how many dots there are; density is dots per 100 pixels.
+  const cell = 100 / s.density;
+  const cols = Math.ceil(w / cell), rows = Math.ceil(h / cell);
+  const left = (w - cell * cols) / 2, top = (h - cell * rows) / 2;
+  const biggest = (cell * s.dot) / 100, smallest = s.smallest / 100;
+  ctx.fillStyle = "#fff";
+  const dot = (x, y, size, alpha) => {
+    ctx.globalAlpha = alpha;
+    const cx = left + (x + 0.5) * cell, cy = top + (y + 0.5) * cell;
+    // Under 3 pixels a circle looks like a square, and squares are much faster to draw.
+    if (!s.round || size < 3) return ctx.fillRect(cx - size / 2, cy - size / 2, size, size);
+    ctx.beginPath();
+    ctx.arc(cx, cy, size / 2, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  for (let y = 0; y < rows; y++)
+    for (let x = 0; x < cols; x++) {
+      const level = brightness(x, y, time, s);
+      if (level >= 0.06) dot(x, y, biggest * (smallest + (1 - smallest) * level), s.fade ? 0.35 + 0.65 * level : 1);
+      else if (s.unlit) dot(x, y, Math.max(1, biggest * smallest), 0.18);
+    }
+  $("count").textContent = `${cols} × ${rows} dots on a ${w} × ${h} screen`;
+}
+
+function apply() {
+  s = settings();
+  for (const i of inputs) if (i.type === "range") i.nextElementSibling.textContent = `${i.value}${UNITS[i.id] || ""}`;
+}
+
+// Saved settings are optional: some previews block storage.
+function restore() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SAVED));
+    for (const i of inputs) {
+      const v = saved?.[i.id];
+      if (i.type === "checkbox" && typeof v === "boolean") i.checked = v;
+      else if (i.type === "range" && Number.isFinite(v)) i.value = v;
+    }
+  } catch {}
+}
+function changed() {
+  apply();
+  try { localStorage.setItem(SAVED, JSON.stringify(s)); } catch {}
+}
+$("debug").addEventListener("input", changed);
+$("debug").addEventListener("reset", () => setTimeout(changed)); // values change just after this event
+
+let last = 0;
+function loop(now) {
+  time += (Math.min(now - last, 100) / 1000) * s.fps; // capped so a hidden tab doesn't jump
+  last = now;
+  draw();
+  requestAnimationFrame(loop);
+}
+
+if (new URLSearchParams(location.search).has("test")) {
+  const worst = { patch: 9, coverage: 55, contrast: 6, grain: 0, blocky: 3 };
+  let ok = true;
+  for (let t = 0; t < 600; t++)
+    for (let x = 0; x < 36; x += 5) {
+      const now = brightness(x, x * 3, t, worst), then = brightness(x, x * 3, t + 1, worst);
+      if (now < 0 || now > 1 || Math.abs(then - now) > 0.14) ok = false;
+    }
+  console[ok ? "log" : "error"](ok ? "Self-check passed" : "Self-check FAILED: dots change too fast");
+} else restore();
+apply();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

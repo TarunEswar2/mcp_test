@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dot matrix visuals</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="screen" aria-label="A field of dots. Click, tap or drag to send out ripples."></canvas>
+<details class="panel">
+  <summary>Debug</summary>
+  <form id="debug" autocomplete="off">
+    <details class="group" open>
+      <summary>Matrix</summary>
+      <div class="rows">
+        <label>Look <select id="look"><option value="ascii">ASCII</option><option value="dots">Dots</option><option value="code">Corrupt code</option></select></label>
+        <label>Shades <select id="ramps"></select></label>
+        <label>Characters <input type="text" id="ramp" maxlength="40" spellcheck="false" value=".:-=+*#%8@" title="Characters from faintest to brightest"></label>
+      </div>
+    </details>
+    <details class="group" open>
+      <summary>Water</summary>
+      <details class="section" open>
+        <summary>Ripples</summary>
+        <div class="rows">
+        <label>Wavelength <input type="range" id="wavelength" min="6" max="48" value="14"><output></output></label>
+        <label>Speed <input type="range" id="speed" min="0.3" max="2.5" step="0.1" value="1.5" data-unit="/s"><output></output></label>
+        <label>Rings <input type="range" id="rings" min="1" max="8" value="3"><output></output></label>
+        <label>Lasts <input type="range" id="lasts" min="1" max="10" step="0.5" value="4" data-unit="s"><output></output></label>
+        <label>Rain <input type="range" id="rain" min="0" max="5" step="0.2" value="1" data-unit="/s"><output></output></label>
+        </div>
+      </details>
+      <details class="section">
+        <summary>Flowing waves</summary>
+        <div class="rows">
+        <label>Strength <input type="range" id="flow" min="0" max="100" step="5" value="50" data-unit="%"><output></output></label>
+        <label>Width <input type="range" id="flowSize" min="16" max="120" step="2" value="48"><output></output></label>
+        <label>Speed <input type="range" id="flowSpeed" min="0" max="1.5" step="0.1" value="0.3" data-unit="/s"><output></output></label>
+        <label>Direction <input type="range" id="flowAngle" min="0" max="360" step="5" value="30" data-unit="°"><output></output></label>
+        </div>
+      </details>
+    </details>
+    <details class="group" open>
+      <summary>Glitch</summary>
+      <div class="rows">
+        <label>Amount <input type="range" id="glitch" min="0" max="100" step="5" value="25" data-unit="%"><output></output></label>
+        <label>Into <select id="into"><option value="both">Both others</option><option value="ascii">ASCII</option><option value="dots">Dots</option><option value="code">Corrupt code</option></select></label>
+        <label>Patch width <input type="range" id="codeWide" min="8" max="120" step="2" value="36"><output></output></label>
+        <label>Patch height <input type="range" id="codeTall" min="2" max="48" step="1" value="12"><output></output></label>
+      </div>
+    </details>
+    <details class="group" id="codeGroup" open>
+      <summary>Corrupt code</summary>
+      <div class="rows">
+        <label>Style <select id="style"></select></label>
+        <label>Characters <input type="text" id="chars" maxlength="80" spellcheck="false" value="{}[]()&lt;&gt;;=/\_+*&amp;|!?01"></label>
+        <label>Scramble <input type="range" id="scramble" min="0" max="12" value="5" data-unit="/s"><output></output></label>
+      </div>
+    </details>
+    <button type="reset">Reset to default</button>
+    <span id="fps"></span>
+  </form>
+</details>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
